@@ -55,7 +55,7 @@ export const projects = [
   {
     name: "Turborepo remote cache",
     href: "https://turborepo-remote-cache.dev",
-    source: "https://github.com/AdiRishi/turborepo-remote-cache-cloudflare",
+    source: "https://github.com/AdiRishi/turborepo-remote-cache",
     description:
       "A Turborepo remote cache you host yourself, so your build artefacts stay in your own storage. It began on Cloudflare Workers and now also runs on Lambda, Vercel, Netlify, Node, Bun and Deno. It’s my most used project, with about 250 stars, and every repository of my own builds with it.",
   },
