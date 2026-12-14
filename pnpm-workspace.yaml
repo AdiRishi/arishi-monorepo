@@ -15,59 +15,57 @@ catalog:
   "@alchemy.run/cloudflare": 2.0.0-beta.87
   "@alchemy.run/github": 2.0.0-beta.87
   "@alchemy.run/test": 2.0.0-beta.87
-  "@cloudflare/vitest-plugin": 1.8.4
-  "@cloudflare/workers-types": 5.20261118.1
-  "@effect/platform-bun": 4.1.4
-  "@effect/platform-node": 4.1.4
-  "@effect/platform-node-shared": 4.1.4
-  "@effect/sql-d1": 4.1.4
-  "@effect/tsgo": 0.70.0
-  "@effect/vitest": 4.1.4
-  "@oxlint/plugins": 1.94.0
-  "@playwright/test": 1.65.1
+  "@cloudflare/vitest-plugin": 1.11.3
+  "@cloudflare/workers-types": 5.20261210.1
+  "@effect/platform-bun": 4.2.1
+  "@effect/platform-node": 4.2.1
+  "@effect/platform-node-shared": 4.2.1
+  "@effect/sql-d1": 4.2.1
+  "@effect/tsgo": 0.77.1
+  "@effect/vitest": 4.2.1
+  "@oxlint/plugins": 1.97.0
+  "@playwright/test": 1.66.0
   "@tailwindcss/vite": 4.3.5
-  "@tanstack/devtools-vite": 0.8.6
-  "@tanstack/react-devtools": 0.10.14
-  "@tanstack/react-query": 5.108.0
-  "@tanstack/react-router": 1.170.46
-  "@tanstack/react-router-devtools": 1.167.3
+  "@tanstack/devtools-vite": 0.8.7
+  "@tanstack/react-devtools": 0.10.15
+  "@tanstack/react-query": 5.108.7
+  "@tanstack/react-router": 1.171.0
+  "@tanstack/react-router-devtools": 1.167.5
   "@tanstack/react-router-ssr-query": 1.167.3
-  "@tanstack/react-start": 1.169.5
-  "@tanstack/router-plugin": 1.169.0
-  "@types/node": 26.6.6
-  "@types/react": 19.3.0
+  "@tanstack/react-start": 1.170.1
+  "@tanstack/router-plugin": 1.170.1
+  "@types/node": 26.6.12
+  "@types/react": 19.3.3
   "@types/react-dom": 19.3.0
   "@ui-sdk/core": 0.1.0-beta.8
   "@ui-sdk/react": 0.1.0-beta.8
   "@vgpu/wgsl": 0.6.0
-  "@vitejs/plugin-react": 6.3.0
-  "@vitest/browser-playwright": 5.1.0
+  "@vitejs/plugin-react": 6.3.1
+  "@vitest/browser-playwright": 5.1.2
   "@webgpu/types": 0.1.74
   alchemy: 2.0.0-beta.87
-  blume: 2.2.7
-  effect: 4.1.4
-  miniflare: 5.20261117.0-beta
-  playwright: 1.65.1
-  oxfmt: 0.79.0
-  oxlint: 1.94.0
-  oxlint-tsgolint: 7.0.2007
+  blume: 2.3.0
+  effect: 4.2.1
+  miniflare: 5.20261208.1
+  playwright: 1.66.0
+  oxfmt: 0.82.0
+  oxlint: 1.97.0
+  oxlint-tsgolint: 7.0.2009
   react: 19.3.1
   react-dom: 19.3.1
   tailwindcss: 4.3.5
-  turbo: 2.11.12
+  turbo: 2.11.14
   typescript: 7.0.2
   vgpu: 0.6.0
-  vite: 8.3.8
-  vitest: 5.1.0
+  vite: 8.4.2
+  vitest: 5.1.2
   vitest-browser-react: 2.3.0
   yaml: 2.9.1
 
 allowBuilds:
-  "@scarf/scarf": false
   "@tailwindcss/oxide": true
   "@vgpu/adapter-node": false
   esbuild: true
-  msgpackr-extract: false
   sharp: true
   webgpu: false
   workerd: true
@@ -84,7 +82,5 @@ overrides:
   "@effect/sql-d1": "catalog:"
   "@effect/vitest": "catalog:"
   effect: "catalog:"
-
-peerDependencyRules:
-  allowedVersions:
-    "capnp-es@0.0.16>typescript": "7"
+  # Alchemy ships generated schemas. Only the capnp-es compiler needs TypeScript 5 or 6.
+  "capnp-es@0.0.16>typescript:peer": "-"

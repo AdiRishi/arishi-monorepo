@@ -493,6 +493,10 @@ Once you have elementary schemas, you can combine them into composite schemas th
 
 A struct schema describes a JavaScript object with a known set of keys. Each key maps to a schema that validates and types its value.
 
+`Schema.Struct(fields)` discovers definitions from the own enumerable properties of `fields`, including string and symbol keys. Non-enumerable and inherited definitions are ignored, as they are when copying an object with `{ ...fields }`. The same discovery rule applies when transforming field definitions with `mapFields`, `encodeKeys`, or `extendTo`.
+
+This rule selects the field definitions, not the properties that can be read from an input value. Once a field is declared, its input value is validated even if that property is non-enumerable or inherited. The `__proto__` field must be an own property of the input.
+
 ### Optional and Mutable Keys
 
 By default, every key in a struct is required and readonly. Use `Schema.optionalKey` to make a key optional (the key can be absent from the object), and `Schema.mutableKey` to make it writable.
@@ -624,14 +628,18 @@ type Type = typeof schema.Type
 
 You can assign default values to fields during decoding using:
 
-| API                                 | Encoded side              | Default value type |
-| ----------------------------------- | ------------------------- | ------------------ |
-| `Schema.withDecodingDefaultKey`     | key absent                | `Encoded`          |
-| `Schema.withDecodingDefault`        | key absent or `undefined` | `Encoded`          |
-| `Schema.withDecodingDefaultTypeKey` | key absent                | `Type`             |
-| `Schema.withDecodingDefaultType`    | key absent or `undefined` | `Type`             |
+| API                                 | Default trigger           | Checked         | Default value type |
+| ----------------------------------- | ------------------------- | --------------- | ------------------ |
+| `Schema.withDecodingDefaultKey`     | key absent                | Before decoding | `Encoded`          |
+| `Schema.withDecodingDefault`        | key absent or `undefined` | Before decoding | `Encoded`          |
+| `Schema.withDecodingDefaultTypeKey` | key absent                | After decoding  | `Type`             |
+| `Schema.withDecodingDefaultType`    | key absent or `undefined` | After decoding  | `Type`             |
 
-The "Key" variants use `optionalKey` (the key may be absent but not `undefined`), while the non-"Key" variants use `optional` (the key may be absent **or** `undefined`).
+The "Key" variants use `optionalKey` and apply the default only when the key is absent at the stage shown above. A present value follows the field's normal decoding, including `undefined` when the field's encoded schema accepts it.
+
+`withDecodingDefaultTypeKey` checks whether the key is still missing after the field's decoding transformations. If those transformations produce a present value, including `undefined`, the default is not applied, even if the input key was missing.
+
+The non-"Key" variants use `optional` and also apply the default to `undefined`: before decoding for `withDecodingDefault`, and after decoding for `withDecodingDefaultType`.
 
 The "Type" variants accept a default specified as a `Type` (decoded) value, which is useful when the schema has a transformation and you want to provide the default in the decoded representation.
 
@@ -6012,7 +6020,6 @@ Use it when you need to:
 - store schemas on disk or send them over the network
 - rebuild runtime schemas with an explicit set of revivers
 - compile live representations to JSON Schema Draft 2020-12
-- generate TypeScript code from live representations
 
 At a high level:
 
@@ -6022,7 +6029,6 @@ At a high level:
 - `toJson` / `fromJson` cross the persistence boundary
 - `fromRepresentation` / `fromRepresentations` rebuild runtime schemas using explicit revivers
 - `toJsonSchemaDocument` compiles a live `Document` to JSON Schema Draft 2020-12
-- `toCodeDocument` compiles a live `MultiDocument` to runtime and TypeScript source fragments
 
 ```mermaid
 flowchart TD
@@ -6034,7 +6040,6 @@ flowchart TD
     LD -->|toJsonSchemaDocument|JD["JsonSchema.Document (draft-2020-12)"]
     JD -->|fromJsonSchemaDocument|S
     LD -->|toMultiDocument|LMD["live MultiDocument"]
-    LMD -->|toCodeDocument|CodeDocument
     LMD -->|toJsonSchemaMultiDocument|JMD[JsonSchema.MultiDocument]
     LMD -->|toJsonMultiDocument|JSON
 ```
@@ -6059,7 +6064,7 @@ References let the representation share definitions and support recursion.
 
 A `MultiDocument` stores multiple root representations that share the same `references` table.
 
-This is useful if you want to serialize a set of schemas together, or if you want to generate code for multiple schemas while emitting shared definitions only once.
+Use it to serialize multiple schemas together while sharing their definitions.
 
 ## Projection and persistence boundaries
 
@@ -6087,16 +6092,12 @@ Representations describe runtime schema structure, so they do not preserve
 TypeScript-only distinctions. `Schema.brand` is absent because it does not
 change the AST. A check introduced by `Schema.refine` can remain part of the
 runtime representation, but its narrowed TypeScript type cannot be recovered.
-Reapply these type-level operations after rebuilding a representation or
-generating schema code when needed.
+Reapply these type-level operations after rebuilding a representation when needed.
 
 ### Live and persisted documents
 
-A live `Document` can contain functions in its ordinary annotations. These callbacks allow compilers to handle custom
-behavior:
-
-- a check can provide `toJsonSchema`
-- a declaration or check can provide `toCode`
+A live `Document` can contain functions in its ordinary annotations. For example, a check can provide a `toJsonSchema`
+callback to customize its JSON Schema representation.
 
 Functions cannot cross the JSON persistence boundary. `toJson` removes them and keeps only JSON-valued ordinary
 annotations. Nested JSON arrays and objects are preserved; a complete annotation value is omitted when it contains a
@@ -6500,22 +6501,6 @@ This can admit values the source rejects, but it can also reject previously vali
 constraints makes multiple branches match. The policy includes `pattern`, the keys of
 `patternProperties`, and patterns nested in `propertyNames`. Ignoring `patternProperties` also skips its value constraints
 and `additionalProperties`, because matching keys cannot be determined without evaluating the patterns.
-
-## Code generation
-
-### `toCodeDocument`
-
-`toCodeDocument` compiles a live `MultiDocument` into runtime and TypeScript source fragments. It:
-
-- returns one `Code` value for each root
-- sorts non-recursive references in dependency order
-- keeps recursive references separate so callers can emit `Schema.suspend`
-- sanitizes reference names into valid JavaScript identifiers
-- collects symbol, enum, and import artifacts
-
-Opaque declarations and checks provide code through their `toCode` callbacks. `toCodeDocument` does not accept a
-reviver option. To generate code from persisted JSON, first reconstruct the schemas with `fromRepresentation` or
-`fromRepresentations`, then create a new live representation so the revivers can restore the callbacks.
 
 # Parsing Options
 
