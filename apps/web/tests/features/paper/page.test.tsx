@@ -130,3 +130,36 @@ it("marks the last section once the page can scroll no further", async () => {
     .element(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "P.S." }))
     .toHaveAttribute("aria-current", "page");
 });
+
+it("tracks links on a tall screen until the reader scrolls away", async ({ onTestFinished }) => {
+  const { innerWidth, innerHeight } = window;
+  const { href } = location;
+  onTestFinished(async () => {
+    history.replaceState(null, "", href);
+    await page.viewport(innerWidth, innerHeight);
+  });
+  await page.viewport(1024, 1600);
+  await renderPage();
+
+  const nav = page.getByRole("navigation", { name: "Sections" });
+  const contact = nav.getByRole("link", { name: "Contact" });
+  const ps = nav.getByRole("link", { name: "P.S." });
+  scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+  await expect.element(ps).toHaveAttribute("aria-current", "page");
+
+  location.hash = "contact";
+  await expect.element(contact).toHaveAttribute("aria-current", "page");
+  location.hash = "ps";
+  await expect.element(ps).toHaveAttribute("aria-current", "page");
+
+  location.hash = "about";
+  document.getElementById("about")?.scrollIntoView({ behavior: "instant" });
+  await expect
+    .element(nav.getByRole("link", { name: "About" }))
+    .toHaveAttribute("aria-current", "page");
+
+  document.getElementById("work")?.scrollIntoView({ behavior: "instant" });
+  await expect
+    .element(nav.getByRole("link", { name: "Work" }))
+    .toHaveAttribute("aria-current", "page");
+});

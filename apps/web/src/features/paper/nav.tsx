@@ -15,9 +15,18 @@ function useSectionInView(ids: readonly string[]) {
 
   useEffect(() => {
     const inBand = new Set<string>();
-    // The last section is short, so the page can end before it reaches the reading band.
     const mark = () => {
       const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+      // A short section can land above the reading band, or below its scroll margin at the end.
+      const target = document.querySelector("main section:target");
+      if (target && ids.includes(target.id)) {
+        const offset =
+          target.getBoundingClientRect().top - parseFloat(getComputedStyle(target).scrollMarginTop);
+        if (Math.abs(offset) < 1 || (atEnd && offset > 0)) {
+          setCurrent(target.id);
+          return;
+        }
+      }
       const reading = atEnd ? ids.at(-1) : ids.findLast((id) => inBand.has(id));
       setCurrent(reading ?? ids[0] ?? null);
     };
@@ -34,8 +43,10 @@ function useSectionInView(ids: readonly string[]) {
       observer.observe(section);
       return [observer];
     });
+    addEventListener("hashchange", mark);
     addEventListener("scroll", mark, { passive: true });
     return () => {
+      removeEventListener("hashchange", mark);
       removeEventListener("scroll", mark);
       for (const observer of observers) observer.disconnect();
     };
