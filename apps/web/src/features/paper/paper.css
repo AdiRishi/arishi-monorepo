@@ -22,7 +22,7 @@
   }
 
   /*
-   * What the pen writes is also on the page, the name as text and the signature as an SVG, laid
+   * What the pen writes is also on the page, the name as text and the drawings as SVGs, laid
    * where the ink goes and invisible while the pen can write it. It shows where the pen cannot:
    * no renderer, no scripting, or scripts that have not started after five seconds.
    */
@@ -35,16 +35,10 @@
   [data-state="plain"] .penned {
     opacity: 1;
   }
-  [data-state="plain"] [data-sketch] {
-    display: none;
-  }
   @media (scripting: none) {
     [data-state="boot"] .penned {
       opacity: 1;
       animation: none;
-    }
-    [data-sketch] {
-      display: none;
     }
   }
   @keyframes penned-late {

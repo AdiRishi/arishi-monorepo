@@ -51,7 +51,7 @@ export function SectionNav() {
 
   return (
     <NavigationMenu aria-label="Sections" className="min-w-0 flex-1 md:flex-none">
-      <NavigationMenuList className="-mx-1 flex justify-between font-mono text-label uppercase md:mx-0 md:justify-start md:gap-6">
+      <NavigationMenuList className="-mx-1 flex justify-between font-mono text-label md:mx-0 md:justify-start md:gap-6">
         {Object.entries(sections).map(([id, { name }]) => (
           <NavigationMenuItem key={id}>
             <NavigationMenuLink

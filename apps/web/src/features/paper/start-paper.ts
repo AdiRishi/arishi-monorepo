@@ -4,7 +4,7 @@ import { buildInkMask } from "./ink";
 import type { Renderer, RendererPreference, SceneState } from "./renderer";
 
 // seconds from the start of the sequence
-const W = { latin: [0.3, 1.7], body: [1.85, 2.45], head: [2.5, 2.8] } as const;
+const W = { latin: [0.1, 1.3], body: [1.45, 2.05], head: [2.1, 2.4] } as const;
 /** The pen rests after the name as it does between drawings, then the sketches may start. */
 const LIFT = W.head[1] + PEN_REST;
 const easeInOut = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : (1 - Math.cos(t * Math.PI)) / 2);
@@ -106,7 +106,7 @@ export function startPaper(root: HTMLElement): () => void {
     renderer = active;
 
     root.dataset.state = "ready";
-    const t0 = performance.now() + 300;
+    const t0 = performance.now();
     let lastKey = "";
 
     // The name sits on one line or two, so crossing the breakpoint lays it out again.

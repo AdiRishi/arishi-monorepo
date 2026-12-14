@@ -2,11 +2,7 @@ import { Button } from "@ui-sdk/react/button";
 import { toast } from "@ui-sdk/react/toast";
 
 import { email, profiles } from "./content";
-import { Arrow, label } from "./section";
-
-const row = "flex items-baseline justify-between gap-x-4 border-b border-line xs:gap-x-6";
-const value =
-  "text-[clamp(1.125rem,5.8vw,1.375rem)] leading-[1.2] tracking-[-0.01em] transition-colors group-hover:text-accent md:text-title";
+import { inlineLink, label } from "./section";
 
 async function copyEmail() {
   try {
@@ -22,36 +18,37 @@ async function copyEmail() {
 
 export function ContactList() {
   return (
-    <ul className="border-t border-line">
-      <li className={`${row} flex-wrap`}>
+    <div className="mt-4">
+      <div className="flex flex-wrap items-baseline gap-x-3">
         <a
           href={`mailto:${email}`}
           aria-label={`Email ${email}`}
-          className={`group py-4 whitespace-nowrap ${value}`}
+          className={`${inlineLink} text-[clamp(1.25rem,5.8vw,1.625rem)] wrap-anywhere`}
         >
           {email}
         </a>
         <Button
           aria-label="Copy email address"
           onClick={copyEmail}
-          className="-mr-2 ml-auto px-2 py-2 font-mono text-label text-ink uppercase transition-colors hover:text-accent data-pending:cursor-progress"
+          className={`${label} p-2 transition-colors hover:text-accent data-pending:cursor-progress`}
         >
           Copy
         </Button>
-      </li>
-      {profiles.map((profile) => (
-        <li key={profile.name}>
-          <a href={profile.href} target="_blank" rel="noopener" className={`group py-4 ${row}`}>
-            <span className={`${value} wrap-anywhere`}>{profile.handle}</span>
-            <span
-              className={`${label} whitespace-nowrap transition-colors group-hover:text-accent`}
+      </div>
+      <ul className="mt-2 flex gap-6 text-note">
+        {profiles.map((profile) => (
+          <li key={profile.name}>
+            <a
+              href={profile.href}
+              target="_blank"
+              rel="noopener"
+              className={`${inlineLink} block py-1`}
             >
               {profile.name}
-              <Arrow glyph="↗" />
-            </span>
-          </a>
-        </li>
-      ))}
-    </ul>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

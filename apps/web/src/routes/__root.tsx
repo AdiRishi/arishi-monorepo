@@ -9,7 +9,7 @@ import appCss from "@/global-styles/tailwind.css?url";
 
 const title = "Adishwar Rishi";
 const description =
-  "Adishwar Rishi is a product engineer at Airwallex in Sydney. His site is a letter about his work, his side projects and how to write back.";
+  "I’m Adi, a product engineer at Airwallex in Sydney. I write about my work on Yield and Escrow.com and the software I make for myself.";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({

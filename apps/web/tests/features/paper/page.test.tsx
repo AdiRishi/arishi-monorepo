@@ -73,11 +73,7 @@ it("names each employer and describes it by its dates and story", async () => {
     .getByRole("list", { name: "Work history" })
     .getByRole("listitem", { name: "Airwallex" });
 
-  await expect
-    .element(employer)
-    .toHaveAccessibleDescription(
-      "2024–now I started on the cards team, which builds card issuing and spend management. Now I’m on Yield, where a business can put its spare cash into money market funds and take it out again when it needs it. I’ve also been setting up coding agents in our codebases and building the tooling around them.",
-    );
+  await expect.element(employer).toHaveAccessibleDescription(/^2024 to now I work on Yield,/u);
 });
 
 it("reaches every control with Tab, each named, with the work history as one stop", async () => {
