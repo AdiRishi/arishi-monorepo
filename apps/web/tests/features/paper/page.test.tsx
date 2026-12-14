@@ -149,6 +149,15 @@ it("tracks links on a tall screen until the reader scrolls away", async ({ onTes
 
   location.hash = "contact";
   await expect.element(contact).toHaveAttribute("aria-current", "page");
+  document.getElementById("projects")?.scrollIntoView({ behavior: "instant" });
+  await expect
+    .element(nav.getByRole("link", { name: "Projects" }))
+    .toHaveAttribute("aria-current", "page");
+  scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+  await expect.element(ps).toHaveAttribute("aria-current", "page");
+
+  await userEvent.click(contact);
+  await expect.element(contact).toHaveAttribute("aria-current", "page");
   location.hash = "ps";
   await expect.element(ps).toHaveAttribute("aria-current", "page");
 
