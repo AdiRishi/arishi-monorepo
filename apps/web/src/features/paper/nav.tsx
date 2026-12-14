@@ -53,13 +53,18 @@ function useSectionInView(ids: readonly string[]) {
       landed = false;
       mark();
     };
+    const clearInterruptedJump = () => {
+      if (!landed) target = null;
+    };
     followFragment.current = follow;
     follow();
     addEventListener("hashchange", follow);
+    document.addEventListener("scrollend", clearInterruptedJump);
     addEventListener("scroll", mark, { passive: true });
     return () => {
       followFragment.current = null;
       removeEventListener("hashchange", follow);
+      document.removeEventListener("scrollend", clearInterruptedJump);
       removeEventListener("scroll", mark);
       for (const observer of observers) observer.disconnect();
     };

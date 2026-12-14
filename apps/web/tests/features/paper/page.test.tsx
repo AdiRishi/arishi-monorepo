@@ -1,6 +1,6 @@
 import { createAgent } from "@ui-sdk/react/agent";
 import { toast } from "@ui-sdk/react/toast";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 
@@ -131,7 +131,7 @@ it("marks the last section once the page can scroll no further", async () => {
     .toHaveAttribute("aria-current", "page");
 });
 
-it("tracks links on a tall screen until the reader scrolls away", async ({ onTestFinished }) => {
+async function renderTallPage() {
   const { innerWidth, innerHeight } = window;
   const { href } = location;
   onTestFinished(async () => {
@@ -140,8 +140,27 @@ it("tracks links on a tall screen until the reader scrolls away", async ({ onTes
   });
   await page.viewport(1024, 1600);
   await renderPage();
+  return page.getByRole("navigation", { name: "Sections" });
+}
 
-  const nav = page.getByRole("navigation", { name: "Sections" });
+it("marks P.S. at the bottom after the reader interrupts a jump to Contact", async () => {
+  const nav = await renderTallPage();
+  const jumping = new Promise((resolve) => addEventListener("hashchange", resolve, { once: true }));
+  location.hash = "contact";
+  await jumping;
+  document.getElementById("work")?.scrollIntoView({ behavior: "instant" });
+  await expect
+    .element(nav.getByRole("link", { name: "Work" }))
+    .toHaveAttribute("aria-current", "page");
+
+  scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+  await expect
+    .element(nav.getByRole("link", { name: "P.S." }))
+    .toHaveAttribute("aria-current", "page");
+});
+
+it("tracks links on a tall screen until the reader scrolls away", async () => {
+  const nav = await renderTallPage();
   const contact = nav.getByRole("link", { name: "Contact" });
   const ps = nav.getByRole("link", { name: "P.S." });
   scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
