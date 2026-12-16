@@ -1,6 +1,6 @@
 import { createAgent } from "@ui-sdk/react/agent";
 import { toast } from "@ui-sdk/react/toast";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 
@@ -73,11 +73,7 @@ it("names each employer and describes it by its dates and story", async () => {
     .getByRole("list", { name: "Work history" })
     .getByRole("listitem", { name: "Airwallex" });
 
-  await expect
-    .element(employer)
-    .toHaveAccessibleDescription(
-      "2024–now I started on the cards team, which builds card issuing and spend management. Now I’m on Yield, where a business can put its spare cash into money market funds and take it out again when it needs it. I’ve also been setting up coding agents in our codebases and building the tooling around them.",
-    );
+  await expect.element(employer).toHaveAccessibleDescription(/^2024 to now I work on Yield,/u);
 });
 
 it("reaches every control with Tab, each named, with the work history as one stop", async () => {
@@ -132,5 +128,66 @@ it("marks the last section once the page can scroll no further", async () => {
 
   await expect
     .element(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "P.S." }))
+    .toHaveAttribute("aria-current", "page");
+});
+
+async function renderTallPage() {
+  const { innerWidth, innerHeight } = window;
+  const { href } = location;
+  onTestFinished(async () => {
+    history.replaceState(null, "", href);
+    await page.viewport(innerWidth, innerHeight);
+  });
+  await page.viewport(1024, 1600);
+  await renderPage();
+  return page.getByRole("navigation", { name: "Sections" });
+}
+
+it("marks P.S. at the bottom after the reader interrupts a jump to Contact", async () => {
+  const nav = await renderTallPage();
+  const jumping = new Promise((resolve) => addEventListener("hashchange", resolve, { once: true }));
+  location.hash = "contact";
+  await jumping;
+  document.getElementById("work")?.scrollIntoView({ behavior: "instant" });
+  await expect
+    .element(nav.getByRole("link", { name: "Work" }))
+    .toHaveAttribute("aria-current", "page");
+
+  scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+  await expect
+    .element(nav.getByRole("link", { name: "P.S." }))
+    .toHaveAttribute("aria-current", "page");
+});
+
+it("tracks links on a tall screen until the reader scrolls away", async () => {
+  const nav = await renderTallPage();
+  const contact = nav.getByRole("link", { name: "Contact" });
+  const ps = nav.getByRole("link", { name: "P.S." });
+  scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+  await expect.element(ps).toHaveAttribute("aria-current", "page");
+
+  location.hash = "contact";
+  await expect.element(contact).toHaveAttribute("aria-current", "page");
+  document.getElementById("projects")?.scrollIntoView({ behavior: "instant" });
+  await expect
+    .element(nav.getByRole("link", { name: "Projects" }))
+    .toHaveAttribute("aria-current", "page");
+  scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+  await expect.element(ps).toHaveAttribute("aria-current", "page");
+
+  await userEvent.click(contact);
+  await expect.element(contact).toHaveAttribute("aria-current", "page");
+  location.hash = "ps";
+  await expect.element(ps).toHaveAttribute("aria-current", "page");
+
+  location.hash = "about";
+  document.getElementById("about")?.scrollIntoView({ behavior: "instant" });
+  await expect
+    .element(nav.getByRole("link", { name: "About" }))
+    .toHaveAttribute("aria-current", "page");
+
+  document.getElementById("work")?.scrollIntoView({ behavior: "instant" });
+  await expect
+    .element(nav.getByRole("link", { name: "Work" }))
     .toHaveAttribute("aria-current", "page");
 });

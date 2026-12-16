@@ -30,7 +30,7 @@ const WASH = {
 /** The box and line every section sketch shares. */
 const SCENE = { box: [400, 300], line: 2 } as const;
 
-export const sketches = {
+const sketches = {
   sydney: {
     ...SCENE,
     paths: [
@@ -149,7 +149,7 @@ export const sketches = {
 export type SketchName = keyof typeof sketches;
 
 /** Adi, signed in three strokes: the A, then the d and i running into the swash, then the dot. */
-export const signature = {
+const signature = {
   box: [300, 165],
   line: 2.5,
   paths: [
@@ -160,7 +160,7 @@ export const signature = {
   washes: [],
 } satisfies Sketch;
 
-const drawings: Record<SketchName | "signature", Sketch> = { ...sketches, signature };
+export const drawings: Record<SketchName | "signature", Sketch> = { ...sketches, signature };
 
 function isDrawingName(name: string): name is keyof typeof drawings {
   return Object.hasOwn(drawings, name);

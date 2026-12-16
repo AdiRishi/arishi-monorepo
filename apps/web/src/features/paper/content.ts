@@ -11,18 +11,14 @@ export const name = { latin: "Adishwar Rishi", devanagari: "आदीश्व�
 export const place = "Sydney, Australia";
 
 /** When the letter was last rewritten. Change it with the copy. */
-export const written = { dateTime: "2026-11", label: "November 2026" } as const;
+export const written = { dateTime: "2026-12", label: "December 2026" } as const;
 
 export const email = "adishwar.rishi@gmail.com";
 
 export const profiles = [
-  { name: "GitHub", handle: "AdiRishi", href: "https://github.com/AdiRishi" },
-  {
-    name: "LinkedIn",
-    handle: "Adishwar Rishi",
-    href: "https://www.linkedin.com/in/adishwar-rishi-8a832498",
-  },
-  { name: "X", handle: "@AdishwarR", href: "https://x.com/AdishwarR" },
+  { name: "GitHub", href: "https://github.com/AdiRishi" },
+  { name: "LinkedIn", href: "https://www.linkedin.com/in/adishwar-rishi-8a832498" },
+  { name: "X", href: "https://x.com/AdishwarR" },
 ] as const;
 
 export const employers = [
@@ -30,23 +26,22 @@ export const employers = [
     company: "Airwallex",
     href: "https://www.airwallex.com",
     dateTime: "2024",
-    when: "2024–now",
-    story:
-      "I started on the cards team, which builds card issuing and spend management. Now I’m on Yield, where a business can put its spare cash into money market funds and take it out again when it needs it. I’ve also been setting up coding agents in our codebases and building the tooling around them.",
-    roles: [{ title: "Senior Software Engineer", when: "2024–now" }],
+    when: "2024 to now",
+    role: "Senior Software Engineer",
+    story: [
+      "I work on Yield, which lets businesses invest spare cash in money market funds and withdraw it when they need it. I started on the cards team, working on card issuing and spend management.",
+      "I also set up coding agents in our codebases and build tools for the engineers who use them.",
+    ],
   },
   {
     company: "Freelancer.com",
     href: "https://www.freelancer.com",
     dateTime: "2016",
-    when: "2016–2024",
-    story:
-      "I joined as an intern and stayed eight years. I rebuilt the internal escalation system, then spent eight months managing ten engineers across two regions and taking the first call when production broke. Most of my time went to Escrow.com, which holds a buyer’s money until the seller delivers. I owned its backend services, its React front end and its AWS infrastructure.",
-    roles: [
-      { title: "Senior Software Engineer, Tech Lead for Escrow.com", when: "2019–2024" },
-      { title: "Engineering Team Lead", when: "2019" },
-      { title: "Software Engineer", when: "2017–2019" },
-      { title: "Intern", when: "2016" },
+    when: "2016 to 2024",
+    role: "Intern to tech lead",
+    story: [
+      "I joined as an intern and stayed eight years. In 2019 I became tech lead for Escrow.com, where we held the buyer’s money until the seller delivered. I looked after the backend, the React app and the AWS infrastructure.",
+      "Earlier, I rebuilt our escalation system. For eight months I managed ten engineers across two regions and took the first call when production broke.",
     ],
   },
 ] as const;
@@ -57,44 +52,33 @@ export const projects = [
     href: "https://turborepo-remote-cache.dev",
     source: "https://github.com/AdiRishi/turborepo-remote-cache",
     description:
-      "A Turborepo remote cache you host yourself, so your build artefacts stay in your own storage. It began on Cloudflare Workers and now also runs on Lambda, Vercel, Netlify, Node, Bun and Deno. It’s my most used project, with about 250 stars, and every repository of my own builds with it.",
-  },
-  {
-    name: "dotagents",
-    href: "https://github.com/AdiRishi/dotagents",
-    source: "https://github.com/AdiRishi/dotagents",
-    description:
-      "How I like software built, written down for my coding agents. It holds the rules and skills that Claude Code, Codex and Cursor start from on every machine I use, and I change it constantly. Take whatever is useful.",
-  },
-  {
-    name: "Moss",
-    href: "https://github.com/AdiRishi/moss-meditation",
-    source: "https://github.com/AdiRishi/moss-meditation",
-    description:
-      "A meditation timer for iOS and Android. I wanted something simple and peaceful, so I’m making my own. It isn’t finished yet.",
+      "I use this on every project, including this site. If my laptop has already built something, the CI server can reuse the result. You run the cache yourself and keep the files in your own storage.",
   },
   {
     name: "RenderMD",
     href: "https://www.render-md.com",
     source: "https://github.com/AdiRishi/render-md",
     description:
-      "Paste Markdown or a GitHub link and read it typeset, with maths, Mermaid diagrams and highlighted code. I built it because I disliked every result for “render markdown online”. Your documents never leave the browser.",
+      "I built this because I disliked every result for “render markdown online”. Paste Markdown or a GitHub link to read it with typeset maths, diagrams and highlighted code. Your documents stay in the browser.",
   },
   {
-    name: "promptrc",
-    href: "https://promptrc.app",
-    source: "https://github.com/AdiRishi/promptrc",
+    name: "dotagents",
+    href: "https://github.com/AdiRishi/dotagents",
     description:
-      "Where I keep the prompts and patterns that worked. I started it while I was learning to work with AI agents and needed somewhere to save them. You drive it from the keyboard, like a terminal app.",
-  },
-  {
-    name: "cachified KV adapter",
-    href: "https://www.npmjs.com/package/cachified-adapter-cloudflare-kv",
-    source: "https://github.com/AdiRishi/cachified-adapter-cloudflare-kv",
-    description:
-      "The Cloudflare KV adapter for @epic-web/cachified, and the one its README lists. There wasn’t one, so I wrote it. It gets about 2,000 downloads a month on npm.",
+      "These are the instructions I give Claude Code, Codex and Cursor. Here’s what I tell them about duplicate code.",
+    quote: "Prefer three similar lines over a premature abstraction.",
   },
 ] as const;
+
+export const moss = "https://github.com/AdiRishi/moss-meditation";
+export const promptrc = {
+  href: "https://promptrc.app",
+  source: "https://github.com/AdiRishi/promptrc",
+} as const;
+export const adapter = {
+  href: "https://www.npmjs.com/package/cachified-adapter-cloudflare-kv",
+  source: "https://github.com/AdiRishi/cachified-adapter-cloudflare-kv",
+} as const;
 
 export const starters = [
   {

@@ -1,19 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 
 import { ContactList } from "./contact";
-import { email, name, place, projects, starters, written } from "./content";
-import { signature } from "./drawings";
+import {
+  adapter,
+  email,
+  moss,
+  name,
+  place,
+  projects,
+  promptrc,
+  starters,
+  written,
+} from "./content";
 import { SectionNav } from "./nav";
 import {
   Arrow,
   Hindi,
   Section,
-  account,
+  Sketch,
   columns,
+  entry,
   inlineLink,
   label,
-  ledgerRow,
   meta,
+  prose,
   wrap,
 } from "./section";
 import { startPaper } from "./start-paper";
@@ -37,10 +47,10 @@ function Header() {
     <header className="veil fixed inset-x-0 top-0 z-6 pt-[env(safe-area-inset-top,0px)] pb-4">
       <div className={wrap}>
         <div className={`h-14 items-center md:h-16 ${columns}`}>
-          <div className="flex items-center justify-between gap-4 md:col-start-2">
+          <div className="flex items-center justify-between gap-4 lg:col-start-2">
             <a
               href="#top"
-              className={`hidden font-mono text-label whitespace-nowrap text-ink uppercase transition-[opacity,visibility] duration-300 md:block ${pastName ? "" : "invisible opacity-0"}`}
+              className={`hidden font-mono text-label whitespace-nowrap text-ink transition-[opacity,visibility] duration-300 md:block ${pastName ? "" : "invisible opacity-0"}`}
             >
               {name.latin}
             </a>
@@ -56,20 +66,17 @@ function Letterhead() {
   return (
     <section
       id="top"
-      className={`relative pt-[calc(92px+env(safe-area-inset-top,0px))] md:pt-[clamp(104px,15vh,144px)] ${wrap}`}
+      className={`relative pt-[calc(78px+env(safe-area-inset-top,0px))] md:pt-[calc(104px+env(safe-area-inset-top,0px))] ${wrap}`}
     >
       <div className={columns}>
-        <div className="md:col-start-2">
-          <address className={`${meta} not-italic md:text-right`}>
-            {place}
-            <br />
-            <a href={`mailto:${email}`} className={`text-ink ${inlineLink}`}>
-              {email}
-            </a>
-            <br />
+        <div className="relative lg:col-start-2">
+          <div
+            className={`${meta} flex flex-wrap justify-between gap-x-4 border-b border-line pb-3`}
+          >
+            <span>{place}</span>
             <time dateTime={written.dateTime}>{written.label}</time>
-          </address>
-          <div id="inkbox" className="@container relative mt-9 w-full md:mt-7">
+          </div>
+          <div id="inkbox" className="@container relative mt-6 w-full md:mt-9">
             <h1 className="penned pt-[0.05em] pl-[0.1em] text-[25.06cqw] leading-[0.92] font-light italic sm:relative sm:top-[0.02em] sm:text-[16.06cqw] sm:whitespace-nowrap">
               {name.latin}
             </h1>
@@ -77,82 +84,97 @@ function Letterhead() {
               {name.devanagari}
             </Hindi>
           </div>
+          <a
+            href={`mailto:${email}`}
+            className={`${inlineLink} mt-3 inline-block font-mono text-label min-[390px]:absolute min-[390px]:right-0 min-[390px]:bottom-0 md:text-meta`}
+          >
+            {email}
+          </a>
         </div>
       </div>
     </section>
   );
 }
 
+function ProjectLink({ href, children }: { href: string; children: string }) {
+  return (
+    <a href={href} target="_blank" rel="noopener" className={inlineLink}>
+      {children}
+    </a>
+  );
+}
+
 function Projects() {
   return (
-    <ul className="border-t border-line">
-      {projects.map((project) => (
-        <li key={project.name} className={ledgerRow}>
-          <div>
-            <h3 className="text-title">
-              <a href={project.href} target="_blank" rel="noopener" className={inlineLink}>
-                {project.name}
-              </a>
-            </h3>
-            {project.href !== project.source && (
-              <p className={`${label} mt-1.5`}>
+    <>
+      <ul>
+        {projects.map((project) => (
+          <li key={project.name} className={entry}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <h3 className="text-title">
+                <ProjectLink href={project.href}>{project.name}</ProjectLink>
+              </h3>
+              {"source" in project && (
                 <a
                   href={project.source}
                   target="_blank"
                   rel="noopener"
                   aria-label={`Source for ${project.name}`}
-                  className="py-1 whitespace-nowrap transition-colors hover:text-accent"
+                  className={`${label} ${inlineLink} py-1 whitespace-nowrap`}
                 >
                   Source
                   <Arrow glyph="↗" />
                 </a>
-              </p>
+              )}
+            </div>
+            <p className="mt-3 text-pretty">{project.description}</p>
+            {"quote" in project && (
+              <blockquote className="mt-4 border-l-2 border-accent pl-4 text-title text-balance italic">
+                {project.quote}
+              </blockquote>
             )}
-          </div>
-          <p className={account}>{project.description}</p>
-        </li>
-      ))}
-      <li className={ledgerRow}>
-        <h3 className="text-title">Starter repos</h3>
-        <p className={account}>
-          I start a lot of projects, so I keep the setups I’d otherwise rebuild each time. There’s
-          one for{" "}
+          </li>
+        ))}
+      </ul>
+      <div className={`${prose} border-t border-line pt-6 text-[1.0625rem] md:text-[1.125rem]`}>
+        <p>
+          I wanted a quiet meditation timer for my phone, so I’m making{" "}
+          <ProjectLink href={moss}>Moss</ProjectLink> for iOS and Android.
+        </p>
+        <p>
+          I save prompts I want to use again in{" "}
+          <ProjectLink href={promptrc.href}>promptrc</ProjectLink>. It’s a{" "}
+          <ProjectLink href={promptrc.source}>keyboard-driven app</ProjectLink> that keeps them on
+          my machine.
+        </p>
+        <p>
+          There wasn’t a{" "}
+          <ProjectLink href={adapter.href}>Cloudflare KV adapter for cachified</ProjectLink>, so I{" "}
+          <ProjectLink href={adapter.source}>wrote one</ProjectLink>. It’s the one listed in the
+          project’s README.
+        </p>
+        <p>
+          I keep starter repos for{" "}
           {starters.map((starter, index) => (
             <span key={starter.href}>
               {index > 0 && (index === starters.length - 1 ? " and " : ", ")}
-              <a href={starter.href} target="_blank" rel="noopener" className={inlineLink}>
-                {starter.name}
-              </a>
+              <ProjectLink href={starter.href}>{starter.name}</ProjectLink>
             </span>
           ))}
           .
         </p>
-      </li>
-    </ul>
+      </div>
+    </>
   );
 }
 
 function SignOff() {
   return (
-    <div className="mt-12">
+    <div className="mt-9">
       <p className="text-title font-light italic">Yours,</p>
-      <p className="relative mt-1 aspect-[300/165] w-[240px]">
+      <p>
         <span className="sr-only">Adi</span>
-        <svg
-          className="penned absolute inset-0 size-full"
-          viewBox={`0 0 ${signature.box.join(" ")}`}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={signature.line}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          {signature.paths.map((d) => (
-            <path key={d} d={d} />
-          ))}
-        </svg>
-        <span className="draw absolute inset-0" data-sketch="signature" aria-hidden="true" />
+        <Sketch name="signature" className="w-40 md:w-48" />
       </p>
     </div>
   );
@@ -162,15 +184,20 @@ function Footer() {
   return (
     <footer className={`pt-6 pb-[calc(40px+env(safe-area-inset-bottom,0px))] ${wrap}`}>
       <div className={columns}>
-        <p
-          className={`${label} flex flex-wrap justify-between gap-x-8 gap-y-2 border-t border-line pt-5 md:col-start-2`}
-        >
-          <span className="text-balance">Set in Newsreader, Geist Mono and Tiro Devanagari</span>
-          <a href="#top" className="whitespace-nowrap transition-colors hover:text-accent">
-            Back to the top
-            <Arrow glyph="↑" />
-          </a>
-        </p>
+        <div className="border-t border-line pt-6 lg:col-start-2">
+          <p className="max-w-[60ch] text-note text-pretty">
+            The pen writes my name twice. For{" "}
+            <Hindi className="text-[1.1em]">{name.devanagari}</Hindi>, I had it draw the letters
+            first and the line across the top last.
+          </p>
+          <p className={`${label} mt-5 flex flex-wrap justify-between gap-x-8 gap-y-3`}>
+            <span className="text-balance">Set in Newsreader, Geist Mono and Tiro Devanagari</span>
+            <a href="#top" className={`${inlineLink} whitespace-nowrap`}>
+              Back to the top
+              <Arrow glyph="↑" />
+            </a>
+          </p>
+        </div>
       </div>
     </footer>
   );
@@ -218,7 +245,7 @@ export function PaperPage() {
       <main className="relative z-2">
         <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${wrap}`}>
           <div className="relative h-full">
-            <div className="absolute inset-y-0 -left-5 w-px bg-accent/40 md:left-36" />
+            <div className="absolute inset-y-0 -left-5 w-px bg-accent/40 lg:left-36" />
           </div>
         </div>
 
@@ -230,51 +257,27 @@ export function PaperPage() {
               Hi, I’m <em>Adi.</em>
             </>
           }
-          intro={
-            <>
-              <p>
-                I’m a product engineer in Sydney, currently at Airwallex. I like to own a whole
-                product, so I work on the backend, the web app and the mobile app, and I stay to
-                look after it once it ships. I enjoy that part as much as building it.
-              </p>
-              <p>
-                Lately a lot of my time goes to coding agents, at work and at home. I’m slowly
-                teaching them to write code I’d approve in review.
-              </p>
-            </>
-          }
           sketch="sydney"
-        />
-        <Section
-          id="work"
-          heading={
-            <>
-              I’ve worked at <em>two companies.</em>
-            </>
-          }
-          intro={<p>Both of them look after other people’s money.</p>}
-          sketch="payments"
         >
+          <div className={prose}>
+            <p>
+              I’m a product engineer at Airwallex in Sydney. I work on our web and mobile apps and
+              the services behind them. I enjoy looking after a product as much as I enjoy building
+              it.
+            </p>
+            <p>
+              When a new AI model comes out, I usually try it on one of the tools I’ve built for
+              myself. I use them every day, so there’s always something I’ve been meaning to change.
+            </p>
+          </div>
+        </Section>
+        <Section id="work" heading="Looking after other people’s money" sketch="payments">
           <WorkHistory />
-          <p className="mt-5 text-note text-pretty text-mute">
+          <p className="text-note text-pretty text-mute">
             I studied software engineering at UNSW from 2014 to 2017.
           </p>
         </Section>
-        <Section
-          id="projects"
-          heading={
-            <>
-              I’m always <em>building something.</em>
-            </>
-          }
-          intro={
-            <p>
-              Outside work I build software for myself, usually because I wanted the thing and
-              didn’t like what was already out there. All of it is on GitHub.
-            </p>
-          }
-          sketch="laptop"
-        >
+        <Section id="projects" heading="Things I use myself" sketch="laptop">
           <Projects />
         </Section>
         <Section
@@ -284,35 +287,28 @@ export function PaperPage() {
               Write <em>back.</em>
             </>
           }
-          intro={<p>Any of these will reach me.</p>}
           sketch="plane"
-          beside={
-            <>
-              <ContactList />
-              <SignOff />
-            </>
-          }
-        />
-        <Section
-          id="ps"
-          heading={<em>P.S.</em>}
-          intro={
-            <>
-              <p>
-                When I’m not writing code, I’m usually out for a walk in the park or deep in a long
-                single-player game. <cite className="whitespace-nowrap">The Witcher 3</cite>,{" "}
-                <cite className="min-[340px]:whitespace-nowrap">Red Dead Redemption 2</cite> and{" "}
-                <cite className="whitespace-nowrap">God of War</cite> are my favourites.
-              </p>
-              <p>
-                I watch anime too. The two I’d recommend are{" "}
-                <cite className="whitespace-nowrap">Vinland Saga</cite> and{" "}
-                <cite className="whitespace-nowrap">Attack on Titan</cite>.
-              </p>
-            </>
-          }
-          sketch="park"
-        />
+        >
+          <p className="text-pretty">
+            I’d love to hear what you’re building. If you’ve used something of mine, tell me what
+            you’d change.
+          </p>
+          <ContactList />
+          <SignOff />
+        </Section>
+        <Section id="ps" heading={<em>P.S.</em>} sketch="park">
+          <div className={prose}>
+            <p>
+              I spend a lot of time walking in the park or getting lost in a long single-player
+              game. My favourites are <cite>The Witcher 3</cite>, <cite>Red Dead Redemption 2</cite>{" "}
+              and <cite>God of War</cite>.
+            </p>
+            <p>
+              If you’re after an anime recommendation, I’d go with <cite>Vinland Saga</cite> or{" "}
+              <cite>Attack on Titan</cite>. What should I watch next?
+            </p>
+          </div>
+        </Section>
         <Footer />
       </main>
     </div>

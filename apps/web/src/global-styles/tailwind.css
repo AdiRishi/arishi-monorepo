@@ -18,18 +18,18 @@
   --default-font-family: var(--font-display);
   --default-mono-font-family: var(--font-mono);
 
-  /* Monospace has two sizes: capitals for labels, lower case for dates and addresses. */
-  --text-label: 0.6875rem;
+  /* Monospace labels, dates and addresses. */
+  --text-label: 0.75rem;
   --text-label--line-height: 1.5;
-  --text-label--letter-spacing: 0.14em;
+  --text-label--letter-spacing: 0.02em;
   --text-meta: 0.8125rem;
   --text-meta--line-height: 1.6;
   --text-meta--letter-spacing: 0.02em;
 
   --text-note: 1rem;
   --text-note--line-height: 1.55;
-  --text-body: clamp(1.125rem, 1.3vw, 1.1875rem);
-  --text-body--line-height: 1.6;
+  --text-body: clamp(1.125rem, 1.5vw, 1.3125rem);
+  --text-body--line-height: 1.53;
   --text-title: clamp(1.375rem, 2vw, 1.625rem);
   --text-title--line-height: 1.2;
   --text-title--letter-spacing: -0.01em;
