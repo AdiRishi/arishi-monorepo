@@ -11,6 +11,7 @@ export const webApplication = Effect.fn("ApplicationPlatform.WebApplication")(fu
   workers: Workers,
 ) {
   const web = yield* Cloudflare.Website.Vite("WebApplication", {
+    name: config.web.name,
     rootDir: "../apps/web",
     main: "src/worker.ts",
     compatibility: workerCompatibility,
