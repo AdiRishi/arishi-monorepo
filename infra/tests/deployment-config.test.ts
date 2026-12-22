@@ -12,12 +12,28 @@ it.effect("accepts the supported deployment stages", () =>
     expect(yield* decodeStage("prod")).toBe("prod");
     expect(yield* decodeStage("test-deadbeef")).toBe("test-deadbeef");
     expect(yield* decodeStage("pr-42")).toBe("pr-42");
-    expect(stagePolicy("pr-42")).toEqual({
-      environment: "preview",
-      web: { workersDev: true, domain: null },
-    });
   }),
 );
+
+it("gives each pull request its own Workers without claiming the production domains", () => {
+  expect(stagePolicy("pr-42")).toEqual({
+    environment: "preview",
+    web: { name: "arishi-web-pr-42", workersDev: true, domain: null },
+    api: { name: "arishi-api-pr-42" },
+  });
+});
+
+it("keeps both production hostnames on the web Worker", () => {
+  expect(stagePolicy("prod")).toEqual({
+    environment: "production",
+    web: {
+      name: "arishi-web-prod",
+      workersDev: true,
+      domain: { name: "adishwar-rishi.com", aliases: ["www.adishwar-rishi.com"] },
+    },
+    api: { name: "arishi-api-prod" },
+  });
+});
 
 it.effect("rejects unsupported deployment stages", () =>
   Effect.gen(function* () {

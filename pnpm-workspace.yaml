@@ -12,9 +12,9 @@ packages:
 nodeOptions: "${NODE_OPTIONS:- } --network-family-autoselection-attempt-timeout=2000"
 
 catalog:
-  "@alchemy.run/cloudflare": 2.0.0-beta.87
-  "@alchemy.run/github": 2.0.0-beta.87
-  "@alchemy.run/test": 2.0.0-beta.87
+  "@alchemy.run/cloudflare": 2.0.0-beta.88
+  "@alchemy.run/github": 2.0.0-beta.88
+  "@alchemy.run/test": 2.0.0-beta.88
   "@cloudflare/vitest-plugin": 1.13.0
   "@cloudflare/workers-types": 5.20261217.1
   "@effect/platform-bun": 4.2.1
@@ -43,7 +43,7 @@ catalog:
   "@vitejs/plugin-react": 6.3.1
   "@vitest/browser-playwright": 5.1.2
   "@webgpu/types": 0.1.74
-  alchemy: 2.0.0-beta.87
+  alchemy: 2.0.0-beta.88
   blume: 2.3.2
   effect: 4.2.1
   miniflare: 5.20261216.0
@@ -83,4 +83,4 @@ overrides:
   "@effect/vitest": "catalog:"
   effect: "catalog:"
   # Alchemy ships generated schemas. Only the capnp-es compiler needs TypeScript 5 or 6.
-  "capnp-es@0.0.16>typescript:peer": "-"
+  "capnp-es@0.0.17>typescript:peer": "-"

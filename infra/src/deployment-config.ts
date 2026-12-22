@@ -44,11 +44,18 @@ export const decodeStage = Function.flow(
   Effect.mapError((error) => new Config.ConfigError(error)),
 );
 
-export const stagePolicy = (stage: Stage): StagePolicy =>
-  Object.entries(stages).find(([name]) => name === stage)?.[1] ?? {
+export const stagePolicy = (stage: Stage) => {
+  const policy: StagePolicy = Object.entries(stages).find(([name]) => name === stage)?.[1] ?? {
     environment: Schema.is(PreviewStage)(stage) ? "preview" : "test",
     web: { workersDev: true, domain: null },
   };
+
+  return {
+    environment: policy.environment,
+    web: { ...policy.web, name: `arishi-web-${stage}` },
+    api: { name: `arishi-api-${stage}` },
+  };
+};
 
 export const deploymentConfig = Effect.fn("ApplicationPlatform.DeploymentConfig")(function* () {
   const stack = yield* Alchemy.Stack;

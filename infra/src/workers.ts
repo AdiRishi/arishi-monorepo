@@ -9,6 +9,7 @@ export const workerGraph = Effect.fn("ApplicationPlatform.WorkerGraph")(function
   config: DeploymentConfig,
 ) {
   const api = yield* Cloudflare.Worker("ApiWorker", {
+    name: config.api.name,
     main: "../workers/api/src/index.ts",
     compatibility: workerCompatibility,
     workersDev: false,
