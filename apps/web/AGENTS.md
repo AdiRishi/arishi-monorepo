@@ -8,12 +8,13 @@ Cloudflare Website.
 ## Run the app
 
 - `pnpm dev` at the repository root runs the whole stack through Alchemy. Use
-  it for anything that reads Cloudflare bindings (`env.API`, `env.ENVIRONMENT`).
+  it for anything that reads Cloudflare bindings (`env.ACTIVITY`, `env.ENVIRONMENT`).
   Alchemy prints the web URL. It listens on port 1337, or the next free port
   when 1337 is taken. `pnpm dev` inside `apps/web` runs the same root command.
 - `pnpm dev:ui` inside `apps/web` runs Vite alone on `http://localhost:8080`
-  for UI work. It provides no bindings, so a route that imports
-  `cloudflare:workers`, as `src/server/api-client.server.ts` does, fails there.
+  for UI work. It provides no bindings, so the home page leaves the GitHub
+  activity out, and a module that imports `cloudflare:workers`, as
+  `src/server/api-client.server.ts` does, fails to load.
 
 Alchemy injects the Cloudflare Vite integration during development and
 deployment. Keep `vite.config.ts` free of deployment adapters such as
@@ -66,6 +67,9 @@ which drive the page through the same bridge.
   its copy and links. `start-paper.ts` drives the pen, the drawings and the
   WebGPU paper, and finds its elements by the ids and classes in `page.tsx` and
   `paper.css`.
+- `src/features/activity/`: the year of GitHub contributions, drawn as a pencil
+  rubbing or as Sydney at night. `drawing-of-the-day.ts` picks one for each date.
+  `stage.ts` runs either drawing, and `rubbing.ts` and `lights.ts` paint them.
 - `src/components/`: components every route shares, such as the toast region.
 - `src/lib/`: `AppProviders`, which the router's `Wrap` option puts around
   every route, the agent bridge, and the query client.

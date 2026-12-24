@@ -1,20 +1,31 @@
+import { Contributions } from "@repo/contracts/activity";
 import { createAgent } from "@ui-sdk/react/agent";
 import { toast } from "@ui-sdk/react/toast";
+import { Schema } from "effect";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 
 import { Toasts } from "@/components/toasts";
+import type { Activity } from "@/features/activity/year";
 import { PaperPage } from "@/features/paper/page";
 
 import { fakeClipboard } from "../../support/clipboard";
 
 const agent = createAgent();
 
-function renderPage() {
+/** 53 weeks from Sunday 21 December 2025. Every day has 2 contributions, except 30 on the first. */
+const contributions = Schema.decodeSync(Contributions)(
+  Array.from({ length: 53 * 7 }, (_, index) => ({
+    date: new Date(Date.UTC(2025, 11, 21 + index)).toISOString().slice(0, 10),
+    count: index === 0 ? 30 : 2,
+  })),
+);
+
+function renderPage(activity: Activity | null = null) {
   return render(
     <>
-      <PaperPage />
+      <PaperPage activity={activity} />
       <Toasts />
     </>,
   );
@@ -190,4 +201,39 @@ it("tracks links on a tall screen until the reader scrolls away", async () => {
   await expect
     .element(nav.getByRole("link", { name: "Work" }))
     .toHaveAttribute("aria-current", "page");
+});
+
+it.each([
+  ["rubbing", "Shade it again"],
+  ["lights", "Turn the lights off"],
+] as const)("offers the %s to an agent by its button", async (drawing, label) => {
+  await renderPage({ contributions, drawing });
+
+  const onPage = agent.snapshot().filter((entry) => !entry.offPage);
+  expect(onPage.map((entry) => entry.label)).toContain(label);
+  await expect.element(page.getByText("770 contributions in the last year")).toBeVisible();
+});
+
+it("tells the reader about the day they point at once the year is drawn", async () => {
+  const matchMedia = window.matchMedia.bind(window);
+  vi.spyOn(window, "matchMedia").mockImplementation((query) =>
+    matchMedia(query === "(prefers-reduced-motion: reduce)" ? "all" : query),
+  );
+  await renderPage({ contributions, drawing: "rubbing" });
+  const canvas = document.querySelector("#projects canvas");
+  if (!canvas) throw new Error("The projects section has no drawing");
+  const button = page.getByRole("button", { name: "Shade it again" });
+  canvas.scrollIntoView({ block: "center", behavior: "instant" });
+
+  // The first day is the square at the top left, under the month names.
+  await vi.waitFor(async () => {
+    await userEvent.hover(button);
+    await userEvent.hover(canvas, { position: { x: 8, y: 28 } });
+    await expect
+      .element(page.getByText("Sun 21 December: 30 contributions"), { timeout: 100 })
+      .toBeVisible();
+  }, 10_000);
+
+  await userEvent.hover(button);
+  await expect.element(page.getByText("770 contributions in the last year")).toBeVisible();
 });

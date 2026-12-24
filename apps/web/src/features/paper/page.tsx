@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { ActivityYear, type Activity } from "@/features/activity/year";
+
 import { ContactList } from "./contact";
 import {
   adapter,
@@ -228,7 +230,7 @@ function Pen() {
   );
 }
 
-export function PaperPage() {
+export function PaperPage({ activity }: { activity: Activity | null }) {
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -242,7 +244,7 @@ export function PaperPage() {
       <Header />
       <Pen />
 
-      <main className="relative z-2">
+      <main className="relative z-2 overflow-x-clip">
         <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${wrap}`}>
           <div className="relative h-full">
             <div className="absolute inset-y-0 -left-5 w-px bg-accent/40 lg:left-36" />
@@ -277,7 +279,12 @@ export function PaperPage() {
             I studied software engineering at UNSW from 2014 to 2017.
           </p>
         </Section>
-        <Section id="projects" heading="Things I use myself" sketch="laptop">
+        <Section
+          id="projects"
+          heading="Things I use myself"
+          sketch="laptop"
+          below={activity && <ActivityYear {...activity} />}
+        >
           <Projects />
         </Section>
         <Section
