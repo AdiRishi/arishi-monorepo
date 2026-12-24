@@ -1,5 +1,5 @@
 import type { WebsiteEnv } from "@repo/infra/worker-bindings";
-import { text, unreachable, workerTest } from "@repo/testing/worker-config";
+import { entrypoint, text, workerTest } from "@repo/testing/worker-config";
 import tailwindcss from "@tailwindcss/vite";
 import { wgslVitePlugin } from "@vgpu/wgsl/loader-vite";
 import viteReact from "@vitejs/plugin-react";
@@ -39,7 +39,7 @@ export default defineConfig({
           workerTest<WebsiteEnv>({
             main: "./tests/e2e/worker.ts",
             bindings: {
-              API: unreachable,
+              ACTIVITY: entrypoint("Activity"),
               ENVIRONMENT: text("test"),
             },
           }),

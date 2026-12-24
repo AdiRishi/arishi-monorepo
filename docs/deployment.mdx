@@ -80,12 +80,13 @@ pnpm --filter @repo/infra exec alchemy destroy --stage pr-<number>
 
 ### Secrets and variables
 
-Set the Cloudflare values on the `production` and `preview` environments, not on the repository:
+Set these values on the `production` and `preview` environments, not on the repository:
 
 | Name                    | Kind     | Value                                                                                                                                                                                          |
 | ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CLOUDFLARE_ACCOUNT_ID` | Variable | The ID of the Cloudflare account that holds the stack and its state store. Copy it from the account home page in the Cloudflare dashboard, or from the URL `dash.cloudflare.com/<account-id>`. |
 | `CLOUDFLARE_API_TOKEN`  | Secret   | An account-scoped Cloudflare API token, described below.                                                                                                                                       |
+| `ACTIVITY_GITHUB_TOKEN` | Secret   | A GitHub token whose owner's contributions the site draws, described below.                                                                                                                    |
 
 These are the names in `infra/.env.example`. Alchemy keeps the state store's encryption key in the Cloudflare Secrets Store, so there is no state password to set.
 
@@ -95,6 +96,10 @@ Set the Turbo cache values on the repository, because `verify` uses no environme
 | ---------------------------------- | ------ | -------------------------------------------------------------- |
 | `TURBO_TOKEN`                      | Secret | The bearer token of the remote cache.                          |
 | `TURBO_REMOTE_CACHE_SIGNATURE_KEY` | Secret | The key that signs cache artifacts, the same on every machine. |
+
+### Create the GitHub token
+
+The API Worker asks GitHub's GraphQL API for the contributions of the account that owns the token. The query needs no repository access or permissions. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with **Public repositories** access and no added permissions. When it expires, the site keeps its last copy of the contributions, and each deploy after you replace the secret uses the new token.
 
 ### Create the Cloudflare API token
 
@@ -110,14 +115,15 @@ Alchemy's [CI guide](https://alchemy.run/environments/ci) lists these account pe
 - Secrets Store Write
 - Workers Tail Read
 
-The stack declares two Workers and no storage, so leave out the KV, R2, D1, Queues, and Pages groups. Give the token these groups:
+The stack declares two Workers and a KV namespace, so leave out the R2, D1, Queues, and Pages groups. Give the token these groups:
 
 - Workers Scripts Write
+- Workers KV Storage Write
 - Account Settings Write
 - Secrets Store Write. The state store needs Write, because Read only lists the store.
 - Workers Tail Read, which `alchemy logs --tail` uses.
 
-Add KV, R2, D1, or Queues permissions when the stack declares those resources. Scope the token's account resource to the one account in `CLOUDFLARE_ACCOUNT_ID`.
+Add R2, D1, or Queues permissions when the stack declares those resources. Scope the token's account resource to the one account in `CLOUDFLARE_ACCOUNT_ID`.
 
 You can create the token in the Cloudflare dashboard under **My Profile > API Tokens**, or with Alchemy, which prompts for a Global API Key and the permission groups:
 
@@ -131,9 +137,9 @@ Before you save the token in GitHub, put it in `infra/.env` with the account ID 
 
 1. Open **Settings > Environments** in the repository and create an environment named `production`.
 2. Under **Deployment branches and tags**, select **Selected branches and tags** and add `main`.
-3. Add the variable `CLOUDFLARE_ACCOUNT_ID` and the secret `CLOUDFLARE_API_TOKEN` to the environment.
+3. Add the variable `CLOUDFLARE_ACCOUNT_ID` and the secrets `CLOUDFLARE_API_TOKEN` and `ACTIVITY_GITHUB_TOKEN` to the environment.
 4. Optional: add yourself as a required reviewer. Each deploy then waits for your approval after `verify` passes.
-5. Create an environment named `preview` with the same variable and secret. Leave its deployment branches unrestricted, because pull request runs use the ref `refs/pull/<number>/merge`.
+5. Create an environment named `preview` with the same variable and secrets. Leave its deployment branches unrestricted, because pull request runs use the ref `refs/pull/<number>/merge`.
 6. Add the repository secrets `TURBO_TOKEN` and `TURBO_REMOTE_CACHE_SIGNATURE_KEY`.
 
 ### One-time setup in Cloudflare
@@ -152,7 +158,7 @@ Before changing a Worker name, run `pnpm plan`. Alchemy replaces a Worker when i
 
 ## Destroy a stage
 
-Destruction removes every resource in the stage. The stack declares no databases or buckets yet; give any you add a retention policy before they hold data you need to keep.
+Destruction removes every resource in the stage. Its KV namespace holds only a cache, which the next deploy fills again. The stack declares no databases or buckets yet; give any you add a retention policy before they hold data you need to keep.
 
 ```sh
 pnpm dev:destroy

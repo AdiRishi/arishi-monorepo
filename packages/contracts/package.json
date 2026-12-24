@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./activity": {
+      "types": "./src/activity.ts",
+      "default": "./src/activity.ts"
+    },
     "./app": {
       "types": "./src/app.ts",
       "default": "./src/app.ts"

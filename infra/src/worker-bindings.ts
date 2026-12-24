@@ -1,4 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
+import * as Config from "effect/Config";
+import * as Redacted from "effect/Redacted";
 
 import type { DeploymentConfig } from "./deployment-config.ts";
 
@@ -7,15 +9,31 @@ import type { DeploymentConfig } from "./deployment-config.ts";
  * type from this module.
  */
 
-export const apiBindings = (environment: DeploymentConfig["environment"]) => ({
+/**
+ * A deploy needs a token. The stack also runs locally and in tests without one, and the site then
+ * leaves the activity out.
+ */
+const githubToken = (environment: DeploymentConfig["environment"]) => {
+  const none = Redacted.make("");
+  if (environment === "test") return Config.succeed(none);
+  const token = Config.Redacted("ACTIVITY_GITHUB_TOKEN");
+  return environment === "local" ? token.pipe(Config.withDefault(none)) : token;
+};
+
+export const apiBindings = (
+  environment: DeploymentConfig["environment"],
+  cache: Cloudflare.KV.Namespace,
+) => ({
+  CACHE: cache,
   ENVIRONMENT: environment,
+  GITHUB_TOKEN: githubToken(environment),
 });
 
 export const websiteBindings = (
   environment: DeploymentConfig["environment"],
   api: Cloudflare.Worker,
 ) => ({
-  API: Cloudflare.WorkerEntrypoint(api),
+  ACTIVITY: Cloudflare.WorkerEntrypoint(api, "ActivityApi"),
   ENVIRONMENT: environment,
 });
 

@@ -13,9 +13,11 @@ sidebar:
 flowchart TD
   Browser --> Web[Web Worker]
   Web -->|service binding| API[API Worker]
+  API --> KV[(KV cache)]
+  API -->|once a day| GitHub[GitHub API]
 ```
 
-The platform currently hosts one web app: Adishwar Rishi's personal website in `apps/web`, a TanStack Start app that Alchemy deploys as a Cloudflare Website. The web Worker has a service binding to the API Worker, which has no public `workers.dev` URL and serves no routes yet. The stack declares no databases, buckets, or queues. Alchemy supplies local implementations of the same graph during development and integration tests.
+The platform currently hosts one web app: Adishwar Rishi's personal website in `apps/web`, a TanStack Start app that Alchemy deploys as a Cloudflare Website. The web Worker has a service binding to the API Worker, which has no public `workers.dev` URL and answers only over RPC. The stack declares one KV namespace and no databases, buckets, or queues. Alchemy supplies local implementations of the same graph during development and integration tests.
 
 | Path                                | Owns                                             |
 | ----------------------------------- | ------------------------------------------------ |
@@ -36,6 +38,16 @@ Each Worker is a plain module. Its default export handles HTTP, cron, and queue 
 To add a method, add it to the caller's group and handle it in the entrypoint's handler layer.
 
 Bindings between plain modules can't form a cycle. If one Worker calls another, the callee never calls back.
+
+## GitHub activity
+
+The home page draws the last year of Adi's GitHub contributions. The web Worker reads them through the API Worker's `ActivityApi` entrypoint, which keeps a copy in the `Cache` KV namespace with `cachified-adapter-cloudflare-kv`.
+
+- A copy is fresh for one day. The first read after that still gets the old copy, and the Worker fetches a new one from GitHub in the background.
+- A copy never expires, so the page keeps its drawing while GitHub is down or the token is invalid. The API Worker logs `GitHub contributions were not fetched` on each failed attempt.
+- With no copy and no answer from GitHub, the page renders without the drawing.
+
+`apps/web/src/features/activity/drawing-of-the-day.ts` picks one of two drawings for each date in Sydney, so every visitor on a day sees the same one.
 
 ## Add a runtime
 

@@ -7,9 +7,16 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tests"
   },
+  "dependencies": {
+    "@epic-web/cachified": "catalog:",
+    "@repo/contracts": "workspace:*",
+    "cachified-adapter-cloudflare-kv": "catalog:",
+    "effect": "catalog:"
+  },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "catalog:",
     "@cloudflare/workers-types": "catalog:",
+    "@effect/vitest": "catalog:",
     "@repo/infra": "workspace:*",
     "@repo/testing": "workspace:*",
     "@repo/tsconfig": "workspace:*",
