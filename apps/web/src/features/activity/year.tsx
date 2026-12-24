@@ -69,16 +69,15 @@ export function ActivityYear({ contributions, drawing }: Activity) {
       <div className={`lg:col-start-2 ${drawing === "lights" ? "max-w-[44rem]" : ""}`}>
         <h3 className="text-heading font-light text-balance">My year on GitHub</h3>
         <div className="@container relative mt-6">
-          <canvas
-            ref={canvasRef}
-            aria-hidden="true"
-            className={`block w-full touch-pan-y ${box}`}
-          />
+          <canvas ref={canvasRef} aria-hidden="true" className={`block w-full ${box}`} />
           {drawing === "rubbing" && <Pencil ref={pencilRef} />}
         </div>
         <div className={`${label} mt-3 flex flex-wrap justify-between gap-x-6 gap-y-1`}>
           <p>{pointed ? describeDay(pointed) : year}</p>
-          <Button onClick={() => replay.current?.()} className={inlineLink}>
+          <Button
+            onClick={() => replay.current?.()}
+            className={`${inlineLink} motion-reduce:hidden`}
+          >
             {again}
           </Button>
         </div>

@@ -27,9 +27,6 @@ export type Layout = (
   signal: AbortSignal,
 ) => Promise<Drawing>;
 
-/** How much of the drawing must be on screen for it to begin. */
-const ARRIVED = 0.3;
-
 /** Canvas pixels per CSS pixel, capped where more adds nothing. */
 const pixelRatio = () => clamp(devicePixelRatio, 1, 2);
 
@@ -160,11 +157,11 @@ export function startStage({
   approach.observe(canvas);
   const arrival = new IntersectionObserver(
     (entries) => {
-      // The standard lets a browser report the first sliver too, below the threshold.
-      visible = (entries.at(-1)?.intersectionRatio ?? 0) >= ARRIVED;
+      visible = entries.at(-1)?.isIntersecting ?? false;
       run();
     },
-    { threshold: ARRIVED },
+    // Measured on the screen, because the drawing can be taller than a small or zoomed one.
+    { rootMargin: "0px 0px -30% 0px" },
   );
   arrival.observe(canvas);
   const resize = new ResizeObserver(relay);
