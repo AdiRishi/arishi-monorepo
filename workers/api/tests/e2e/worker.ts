@@ -1,1 +1,1 @@
-export { default } from "../../src/index.ts";
+export { ActivityApi, default } from "../../src/index.ts";

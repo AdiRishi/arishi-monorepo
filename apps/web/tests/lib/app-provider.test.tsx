@@ -27,7 +27,7 @@ it("gives a browser's agent the page's tools through WebMCP", async () => {
   });
   await render(
     <AppProviders>
-      <PaperPage />
+      <PaperPage activity={null} />
     </AppProviders>,
   );
 
@@ -40,7 +40,7 @@ it("gives a browser's agent the page's tools through WebMCP", async () => {
 it("gives a coding agent the bridge as window.agent in development", async () => {
   await render(
     <AppProviders>
-      <PaperPage />
+      <PaperPage activity={null} />
     </AppProviders>,
   );
 

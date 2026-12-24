@@ -201,6 +201,9 @@ catalogs:
     '@effect/tsgo':
       specifier: 0.79.0
       version: 0.79.0
+    '@epic-web/cachified':
+      specifier: 5.7.5
+      version: 5.7.5
     '@oxlint/plugins':
       specifier: 1.98.0
       version: 1.98.0
@@ -267,6 +270,9 @@ catalogs:
     blume:
       specifier: 2.3.2
       version: 2.3.2
+    cachified-adapter-cloudflare-kv:
+      specifier: 2.4.0
+      version: 2.4.0
     miniflare:
       specifier: 5.20261216.0
       version: 5.20261216.0
@@ -575,6 +581,19 @@ importers:
   tooling/tsconfig: {}
 
   workers/api:
+    dependencies:
+      '@epic-web/cachified':
+        specifier: 'catalog:'
+        version: 5.7.5
+      '@repo/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      cachified-adapter-cloudflare-kv:
+        specifier: 'catalog:'
+        version: 2.4.0(@epic-web/cachified@5.7.5)
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
     devDependencies:
       '@cloudflare/vitest-plugin':
         specifier: 'catalog:'
@@ -582,6 +601,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: 'catalog:'
         version: 5.20261217.1
+      '@effect/vitest':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)(vitest@5.1.2)
       '@repo/infra':
         specifier: workspace:*
         version: link:../../infra
@@ -1339,6 +1361,9 @@ packages:
 
   '@emnapi/wasi-threads@2.2.0':
     resolution: {integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==}
+
+  '@epic-web/cachified@5.7.5':
+    resolution: {integrity: sha512-RfdmIHHst1xRzGcBVzj9fdoL1hi+GbmthapQBlwWPGe9Jl2PqRCoZ5/MT3Slv+Vf6hCOE3nmIa4/cIMlulSugg==}
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -4218,6 +4243,12 @@ packages:
   bytes@3.1.2:
     resolution: {integrity: sha512-/Nf7TyzTx6S3yRJObOAV7956r8cr2+Oj8AC5dt8wSP3BQAoeX58NoHyCU8P8zGkNXStjTSi6fzO6F0pBdcYbEg==}
     engines: {node: '>= 0.8'}
+
+  cachified-adapter-cloudflare-kv@2.4.0:
+    resolution: {integrity: sha512-Rlvkdm6Iz/OV76+ZCj2GEdYdtwfxgzFHi6jIgjZeQP0rAvfnkdtPihd0AsGr0p7k7m/iIzN5FIwiBJhSNodUoA==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      '@epic-web/cachified': ^5.6.1
 
   call-bind-apply-helpers@1.0.2:
     resolution: {integrity: sha512-Sp1ablJ0ivDkSzjcaJdxEunN5/XvksFJ2sMBFfq6x0ryhQV/2b/KwFe21cMpmHtPOSij8K99/wSfoEuTObmuMQ==}
@@ -7504,6 +7535,8 @@ snapshots:
     dependencies:
       tslib: 2.9.1
 
+  '@epic-web/cachified@5.7.5': {}
+
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
 
@@ -9869,6 +9902,10 @@ snapshots:
       update-browserslist-db: 1.4.0(browserslist@4.29.6)
 
   bytes@3.1.2: {}
+
+  cachified-adapter-cloudflare-kv@2.4.0(@epic-web/cachified@5.7.5):
+    dependencies:
+      '@epic-web/cachified': 5.7.5
 
   call-bind-apply-helpers@1.0.2:
     dependencies:

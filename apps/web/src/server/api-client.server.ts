@@ -1,6 +1,9 @@
+import { ActivityRpcs } from "@repo/contracts/activity";
+import { clientOverBinding } from "@repo/contracts/client";
 import { env } from "cloudflare:workers";
 
-const apiOrigin = "https://api.internal";
-
-export const fetchApi = (path: string, init?: RequestInit) =>
-  env.API.fetch(new Request(new URL(path, apiOrigin), init));
+export const activityApi = clientOverBinding(ActivityRpcs, {
+  binding: env.ACTIVITY,
+  service: "api",
+  timeout: "3 seconds",
+});

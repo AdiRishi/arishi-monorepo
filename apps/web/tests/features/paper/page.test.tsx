@@ -1,20 +1,31 @@
+import { Contributions } from "@repo/contracts/activity";
 import { createAgent } from "@ui-sdk/react/agent";
 import { toast } from "@ui-sdk/react/toast";
+import { Schema } from "effect";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 
 import { Toasts } from "@/components/toasts";
+import type { Activity } from "@/features/activity/year";
 import { PaperPage } from "@/features/paper/page";
 
 import { fakeClipboard } from "../../support/clipboard";
 
 const agent = createAgent();
 
-function renderPage() {
+/** 53 weeks from Sunday 21 December 2025. Every day has 2 contributions, except 30 on the first. */
+const contributions = Schema.decodeSync(Contributions)(
+  Array.from({ length: 53 * 7 }, (_, index) => ({
+    date: new Date(Date.UTC(2025, 11, 21 + index)).toISOString().slice(0, 10),
+    count: index === 0 ? 30 : 2,
+  })),
+);
+
+function renderPage(activity: Activity | null = null) {
   return render(
     <>
-      <PaperPage />
+      <PaperPage activity={activity} />
       <Toasts />
     </>,
   );
@@ -190,4 +201,71 @@ it("tracks links on a tall screen until the reader scrolls away", async () => {
   await expect
     .element(nav.getByRole("link", { name: "Work" }))
     .toHaveAttribute("aria-current", "page");
+});
+
+it.each([
+  ["rubbing", "Shade it again"],
+  ["lights", "Turn the lights off"],
+] as const)("offers the %s to an agent by its button", async (drawing, label) => {
+  await renderPage({ contributions, drawing });
+
+  const onPage = agent.snapshot().filter((entry) => !entry.offPage);
+  expect(onPage.map((entry) => entry.label)).toContain(label);
+  await expect.element(page.getByText("770 contributions in the last year")).toBeVisible();
+});
+
+/** Renders the rubbing already finished, as it is for a reader who prefers reduced motion. */
+async function renderFinishedRubbing() {
+  const matchMedia = window.matchMedia.bind(window);
+  vi.spyOn(window, "matchMedia").mockImplementation((query) =>
+    matchMedia(query === "(prefers-reduced-motion: reduce)" ? "all" : query),
+  );
+  await renderPage({ contributions, drawing: "rubbing" });
+  const canvas = document.querySelector("#projects canvas");
+  if (!canvas) throw new Error("The projects section has no drawing");
+  canvas.scrollIntoView({ block: "center", behavior: "instant" });
+  return canvas;
+}
+
+/** The first day's square, at the top left under the month names. */
+const firstDay = { x: 8, y: 28 };
+
+it("tells the reader about the day they point at once the year is drawn", async () => {
+  const canvas = await renderFinishedRubbing();
+  const button = page.getByRole("button", { name: "Shade it again" });
+
+  await vi.waitFor(async () => {
+    await userEvent.hover(button);
+    await userEvent.hover(canvas, { position: firstDay });
+    await expect
+      .element(page.getByText("Sun 21 December: 30 contributions"), { timeout: 100 })
+      .toBeVisible();
+  }, 10_000);
+
+  await userEvent.hover(button);
+  await expect.element(page.getByText("770 contributions in the last year")).toBeVisible();
+});
+
+it("shows the day a finger taps, but not one it scrolls from", async () => {
+  const canvas = await renderFinishedRubbing();
+  // The mouse stays where the last test left it, which may be over the drawing.
+  await userEvent.hover(page.getByRole("link", { name: "About" }));
+  const finger = (at: { x: number; y: number }, ...types: string[]) => {
+    const box = canvas.getBoundingClientRect();
+    const position = { clientX: box.left + at.x, clientY: box.top + at.y };
+    for (const type of types)
+      canvas.dispatchEvent(new PointerEvent(type, { pointerType: "touch", ...position }));
+  };
+  const secondDay = { x: firstDay.x, y: firstDay.y + 25 };
+  const second = page.getByText("Mon 22 December: 2 contributions");
+
+  await vi.waitFor(async () => {
+    finger(secondDay, "pointerdown", "pointerup", "pointerleave", "click");
+    await expect.element(second, { timeout: 100 }).toBeVisible();
+  }, 10_000);
+  finger(firstDay, "pointerdown", "pointermove", "pointercancel", "pointerleave");
+
+  // Two frames, so a change of day would have reached the page.
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  await expect.element(second).toBeVisible();
 });

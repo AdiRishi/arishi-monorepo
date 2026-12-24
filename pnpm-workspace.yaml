@@ -23,6 +23,7 @@ catalog:
   "@effect/sql-d1": 4.2.1
   "@effect/tsgo": 0.79.0
   "@effect/vitest": 4.2.1
+  "@epic-web/cachified": 5.7.5
   "@oxlint/plugins": 1.98.0
   "@playwright/test": 1.66.1
   "@tailwindcss/vite": 4.3.5
@@ -45,6 +46,7 @@ catalog:
   "@webgpu/types": 0.1.74
   alchemy: 2.0.0-beta.88
   blume: 2.3.2
+  cachified-adapter-cloudflare-kv: 2.4.0
   effect: 4.2.1
   miniflare: 5.20261216.0
   playwright: 1.66.1

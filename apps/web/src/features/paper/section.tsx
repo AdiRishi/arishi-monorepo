@@ -51,11 +51,14 @@ export function Section({
   heading,
   sketch,
   children,
+  below,
 }: {
   id: keyof typeof sections;
   heading: React.ReactNode;
   sketch: SketchName;
   children: React.ReactNode;
+  /** Content that runs under the sketch, across the full width beside the section's name. */
+  below?: React.ReactNode;
 }) {
   const { name, hindi } = sections[id];
   const shortHeading = id === "about" || id === "contact" || id === "ps";
@@ -80,6 +83,7 @@ export function Section({
         </h2>
         <div className="col-span-2 mt-6 min-w-0 md:col-span-1 lg:col-start-2">{children}</div>
       </div>
+      {below}
     </section>
   );
 }

@@ -19,6 +19,11 @@ interface R2StandIn {
   readonly kind: "r2";
 }
 
+/** A KV namespace that Miniflare emulates. It keeps its keys from one test in a file to the next. */
+interface KvStandIn {
+  readonly kind: "kv";
+}
+
 /** A Durable Object namespace, with SQLite storage, for a class the Worker under test exports. */
 interface DurableObjectStandIn {
   readonly kind: "durable-object";
@@ -45,6 +50,8 @@ export const d1: D1StandIn = { kind: "d1" };
 
 export const r2: R2StandIn = { kind: "r2" };
 
+export const kv: KvStandIn = { kind: "kv" };
+
 export const durableObject = (className: string): DurableObjectStandIn => ({
   kind: "durable-object",
   className,
@@ -66,15 +73,18 @@ type StandIn<Binding> = Binding extends D1Database
   ? D1StandIn
   : Binding extends R2Bucket
     ? R2StandIn
-    : Binding extends DurableObjectNamespace
-      ? DurableObjectStandIn
-      : Binding extends string
-        ? TextStandIn<Binding>
-        : EntrypointStandIn | UnreachableStandIn;
+    : Binding extends KVNamespace
+      ? KvStandIn
+      : Binding extends DurableObjectNamespace
+        ? DurableObjectStandIn
+        : Binding extends string
+          ? TextStandIn<Binding>
+          : EntrypointStandIn | UnreachableStandIn;
 
 type AnyStandIn =
   | D1StandIn
   | R2StandIn
+  | KvStandIn
   | DurableObjectStandIn
   | EntrypointStandIn
   | UnreachableStandIn
@@ -99,6 +109,7 @@ export const workerTest = <Env>(options: {
   cloudflareTest(async () => {
     const d1Databases: Array<string> = [];
     const r2Buckets: Array<string> = [];
+    const kvNamespaces: Array<string> = [];
     const durableObjects: Record<string, { className: string; useSQLite: true }> = {};
     const serviceBindings: Record<string, ServiceBinding> = {};
     const bindings: Record<string, Json> = {};
@@ -109,6 +120,9 @@ export const workerTest = <Env>(options: {
           break;
         case "r2":
           r2Buckets.push(name);
+          break;
+        case "kv":
+          kvNamespaces.push(name);
           break;
         case "durable-object":
           durableObjects[name] = { className: standIn.className, useSQLite: true };
@@ -143,6 +157,7 @@ export const workerTest = <Env>(options: {
         bindings,
         d1Databases,
         durableObjects,
+        kvNamespaces,
         r2Buckets,
         serviceBindings,
       },

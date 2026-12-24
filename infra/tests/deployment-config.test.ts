@@ -15,11 +15,12 @@ it.effect("accepts the supported deployment stages", () =>
   }),
 );
 
-it("gives each pull request its own Workers without claiming the production domains", () => {
+it("gives each pull request its own resources without claiming the production domains", () => {
   expect(stagePolicy("pr-42")).toEqual({
     environment: "preview",
     web: { name: "arishi-web-pr-42", workersDev: true, domain: null },
     api: { name: "arishi-api-pr-42" },
+    cache: { name: "arishi-cache-pr-42" },
   });
 });
 
@@ -32,6 +33,7 @@ it("keeps both production hostnames on the web Worker", () => {
       domain: { name: "adishwar-rishi.com", aliases: ["www.adishwar-rishi.com"] },
     },
     api: { name: "arishi-api-prod" },
+    cache: { name: "arishi-cache-prod" },
   });
 });
 
