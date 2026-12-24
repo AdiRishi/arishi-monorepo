@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer";
 
 import { deploymentConfig } from "./src/deployment-config.ts";
 import { project } from "./src/project.ts";
+import { requireResourceNames } from "./src/resource-names.ts";
 import { webApplication } from "./src/web-application.ts";
 import { workerGraph } from "./src/workers.ts";
 
@@ -41,5 +42,5 @@ export default Alchemy.Stack(
     providers: Layer.mergeAll(Cloudflare.providers(), GitHub.providers()),
     state: Cloudflare.state(),
   },
-  Infrastructure,
+  Infrastructure.pipe(Effect.tap(requireResourceNames)),
 );

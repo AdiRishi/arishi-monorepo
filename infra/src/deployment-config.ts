@@ -5,6 +5,8 @@ import * as Function from "effect/Function";
 import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 
+import { resourceName } from "./resource-names.ts";
+
 /** Primary hostname plus extra hostnames that serve the same site. */
 export interface WebsiteDomain {
   readonly name: string;
@@ -52,8 +54,9 @@ export const stagePolicy = (stage: Stage) => {
 
   return {
     environment: policy.environment,
-    web: { ...policy.web, name: `arishi-web-${stage}` },
-    api: { name: `arishi-api-${stage}` },
+    web: { ...policy.web, name: resourceName("web", stage) },
+    api: { name: resourceName("api", stage) },
+    cache: { name: resourceName("cache", stage) },
   };
 };
 

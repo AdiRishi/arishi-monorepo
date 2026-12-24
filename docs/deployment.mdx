@@ -21,9 +21,9 @@ Alchemy prompts for Cloudflare authentication when no saved profile is available
 | `pr-<number>`  | Preview of one pull request                  |
 | `test-<8 hex>` | Isolated local test resources                |
 
-Cloudflare lists the Workers as `arishi-web-<stage>` and `arishi-api-<stage>`. For example, pull request 42 gets `arishi-web-pr-42` and `arishi-api-pr-42`. Only the web Worker has a public URL.
+Cloudflare lists every resource as `arishi-<role>-<stage>`: the Workers are `arishi-web-<stage>` and `arishi-api-<stage>`, and the KV namespace is `arishi-cache-<stage>`. For example, pull request 42 gets `arishi-web-pr-42`, `arishi-api-pr-42`, and `arishi-cache-pr-42`. A plan fails if a resource has no such name. Only the web Worker has a public URL.
 
-Keep the Alchemy IDs `WebApplication` and `ApiWorker` stable. The stage policy sets each Worker's Cloudflare name separately.
+Keep the Alchemy IDs `WebApplication`, `ApiWorker`, and `Cache` stable. The stage policy sets each resource's Cloudflare name separately.
 
 ## Review and deploy
 

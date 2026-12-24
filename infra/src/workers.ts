@@ -8,7 +8,7 @@ import { apiBindings } from "./worker-bindings.ts";
 export const workerGraph = Effect.fn("ApplicationPlatform.WorkerGraph")(function* (
   config: DeploymentConfig,
 ) {
-  const cache = yield* Cloudflare.KV.Namespace("Cache");
+  const cache = yield* Cloudflare.KV.Namespace("Cache", { title: config.cache.name });
 
   const api = yield* Cloudflare.Worker("ApiWorker", {
     name: config.api.name,
