@@ -187,12 +187,7 @@ function Footer() {
     <footer className={`pt-6 pb-[calc(40px+env(safe-area-inset-bottom,0px))] ${wrap}`}>
       <div className={columns}>
         <div className="border-t border-line pt-6 lg:col-start-2">
-          <p className="max-w-[60ch] text-note text-pretty">
-            The pen writes my name twice. For{" "}
-            <Hindi className="text-[1.1em]">{name.devanagari}</Hindi>, I had it draw the letters
-            first and the line across the top last.
-          </p>
-          <p className={`${label} mt-5 flex flex-wrap justify-between gap-x-8 gap-y-3`}>
+          <p className={`${label} flex flex-wrap justify-between gap-x-8 gap-y-3`}>
             <span className="text-balance">Set in Newsreader, Geist Mono and Tiro Devanagari</span>
             <a href="#top" className={`${inlineLink} whitespace-nowrap`}>
               Back to the top
