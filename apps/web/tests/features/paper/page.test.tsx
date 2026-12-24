@@ -214,7 +214,8 @@ it.each([
   await expect.element(page.getByText("770 contributions in the last year")).toBeVisible();
 });
 
-it("tells the reader about the day they point at once the year is drawn", async () => {
+/** Renders the rubbing already finished, as it is for a reader who prefers reduced motion. */
+async function renderFinishedRubbing() {
   const matchMedia = window.matchMedia.bind(window);
   vi.spyOn(window, "matchMedia").mockImplementation((query) =>
     matchMedia(query === "(prefers-reduced-motion: reduce)" ? "all" : query),
@@ -222,13 +223,20 @@ it("tells the reader about the day they point at once the year is drawn", async 
   await renderPage({ contributions, drawing: "rubbing" });
   const canvas = document.querySelector("#projects canvas");
   if (!canvas) throw new Error("The projects section has no drawing");
-  const button = page.getByRole("button", { name: "Shade it again" });
   canvas.scrollIntoView({ block: "center", behavior: "instant" });
+  return canvas;
+}
 
-  // The first day is the square at the top left, under the month names.
+/** The first day's square, at the top left under the month names. */
+const firstDay = { x: 8, y: 28 };
+
+it("tells the reader about the day they point at once the year is drawn", async () => {
+  const canvas = await renderFinishedRubbing();
+  const button = page.getByRole("button", { name: "Shade it again" });
+
   await vi.waitFor(async () => {
     await userEvent.hover(button);
-    await userEvent.hover(canvas, { position: { x: 8, y: 28 } });
+    await userEvent.hover(canvas, { position: firstDay });
     await expect
       .element(page.getByText("Sun 21 December: 30 contributions"), { timeout: 100 })
       .toBeVisible();
@@ -236,4 +244,28 @@ it("tells the reader about the day they point at once the year is drawn", async 
 
   await userEvent.hover(button);
   await expect.element(page.getByText("770 contributions in the last year")).toBeVisible();
+});
+
+it("shows the day a finger taps, but not one it scrolls from", async () => {
+  const canvas = await renderFinishedRubbing();
+  // The mouse stays where the last test left it, which may be over the drawing.
+  await userEvent.hover(page.getByRole("link", { name: "About" }));
+  const finger = (at: { x: number; y: number }, ...types: string[]) => {
+    const box = canvas.getBoundingClientRect();
+    const position = { clientX: box.left + at.x, clientY: box.top + at.y };
+    for (const type of types)
+      canvas.dispatchEvent(new PointerEvent(type, { pointerType: "touch", ...position }));
+  };
+  const secondDay = { x: firstDay.x, y: firstDay.y + 25 };
+  const second = page.getByText("Mon 22 December: 2 contributions");
+
+  await vi.waitFor(async () => {
+    finger(secondDay, "pointerdown", "pointerup", "pointerleave", "click");
+    await expect.element(second, { timeout: 100 }).toBeVisible();
+  }, 10_000);
+  finger(firstDay, "pointerdown", "pointermove", "pointercancel", "pointerleave");
+
+  // Two frames, so a change of day would have reached the page.
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  await expect.element(second).toBeVisible();
 });

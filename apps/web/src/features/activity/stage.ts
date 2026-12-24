@@ -171,14 +171,24 @@ export function startStage({
   resize.observe(canvas);
 
   const { signal } = stopped;
-  const followPointer = (event: PointerEvent) => {
+  const pointAt = ({ clientX, clientY }: MouseEvent) => {
     if (!finished || !drawing) return;
     const box = canvas.getBoundingClientRect();
-    point(drawing.dayAt({ x: event.clientX - box.left, y: event.clientY - box.top }));
+    point(drawing.dayAt({ x: clientX - box.left, y: clientY - box.top }));
   };
-  canvas.addEventListener("pointermove", followPointer, { signal });
-  canvas.addEventListener("pointerdown", followPointer, { signal });
-  canvas.addEventListener("pointerleave", () => point(undefined), { signal });
+  // A mouse points by hovering. A finger points by tapping, because it also moves to scroll.
+  const hovering =
+    (act: (event: PointerEvent) => void) =>
+    (event: PointerEvent): void => {
+      if (event.pointerType !== "touch") act(event);
+    };
+  canvas.addEventListener("pointermove", hovering(pointAt), { signal });
+  canvas.addEventListener(
+    "pointerleave",
+    hovering(() => point(undefined)),
+    { signal },
+  );
+  canvas.addEventListener("click", pointAt, { signal });
 
   return {
     replay,
