@@ -246,11 +246,11 @@ describe("HtmlScene", () => {
         `compositionend {"value":"Ada"}`,
         `change {"value":"Ada","checked":false,"files":[],"composing":false,"inputType":"","selectionStart":null,"selectionEnd":null}`,
         `change {"value":"Ada","checked":false,"files":[],"composing":false,"inputType":"insertReplacementText","selectionStart":null,"selectionEnd":null}`,
-        `keydown {"key":"a","code":"","shift":false,"ctrl":false,"alt":false,"meta":false,"composing":false,"repeat":false,"editable":true,"selectionStart":null,"selectionEnd":null}`,
-        `keydown {"key":"∑","code":"KeyW","shift":false,"ctrl":false,"alt":true,"meta":false,"composing":true,"repeat":true,"editable":false,"selectionStart":1,"selectionEnd":3}`,
-        `keydown {"key":" ","code":"","shift":false,"ctrl":false,"alt":false,"meta":false,"composing":false,"repeat":false,"editable":false,"selectionStart":null,"selectionEnd":null}`,
-        `keydown {"key":"g","code":"","shift":false,"ctrl":false,"alt":false,"meta":false,"composing":false,"repeat":false,"editable":true,"selectionStart":null,"selectionEnd":null}`,
-        `keydown {"key":"g","code":"","shift":false,"ctrl":false,"alt":false,"meta":false,"composing":false,"repeat":false,"editable":false,"selectionStart":null,"selectionEnd":null}`
+        `keydown {"key":"a","code":"","shift":false,"ctrl":false,"alt":false,"meta":false,"composing":false,"repeat":false,"pressedElsewhere":false,"editable":true,"selectionStart":null,"selectionEnd":null}`,
+        `keydown {"key":"∑","code":"KeyW","shift":false,"ctrl":false,"alt":true,"meta":false,"composing":true,"repeat":true,"pressedElsewhere":false,"editable":false,"selectionStart":1,"selectionEnd":3}`,
+        `keydown {"key":" ","code":"","shift":false,"ctrl":false,"alt":false,"meta":false,"composing":false,"repeat":false,"pressedElsewhere":false,"editable":false,"selectionStart":null,"selectionEnd":null}`,
+        `keydown {"key":"g","code":"","shift":false,"ctrl":false,"alt":false,"meta":false,"composing":false,"repeat":false,"pressedElsewhere":false,"editable":true,"selectionStart":null,"selectionEnd":null}`,
+        `keydown {"key":"g","code":"","shift":false,"ctrl":false,"alt":false,"meta":false,"composing":false,"repeat":false,"pressedElsewhere":false,"editable":false,"selectionStart":null,"selectionEnd":null}`
       ]
     )
   })
@@ -542,8 +542,14 @@ describe("HtmlScene", () => {
       }))
 
     it("the first legend of a disabled fieldset stays clickable, and the rest of it doesn't", () => {
-      const scene = HtmlScene.start(Checkout, {}).click("In legend").expect(log)
-        .toHaveText("legend")
+      const scene = HtmlScene.start(Checkout, {})
+        .expect(Locator.text("In legend")).toBeEnabled()
+        .click("In legend")
+        .expect(log).toHaveText("legend")
+      assert.throws(
+        () => scene.expect(Locator.text("In body")).toBeEnabled(),
+        /toBeEnabled\(\): it is disabled/
+      )
       assert.throws(
         () => scene.click("In body"),
         /^HtmlScene\.click: text "In body" is disabled/
@@ -574,7 +580,7 @@ describe("HtmlScene", () => {
                   .on("mousedown", ({ pointerId }) => `md${pointerId}`)
                   .on("pointerup", ({ pointerId }) => `pu${pointerId}`)
                   .on("mouseup", ({ pointerId }) => `mu${pointerId}`)
-                  .on("click", "ck")
+                  .on("click", ({ clickCount }) => `ck${clickCount}`)
                   .children("All")
               ),
               h.input.attrs({ type: "checkbox", "aria-label": "CancelPD" })
@@ -611,7 +617,7 @@ describe("HtmlScene", () => {
         const scene = yield* HtmlScene.make(Sequence, {})
         scene.click("All")
           .expectDefaultPrevented()
-          .expect(log).toHaveText("pd1|md-1|pu1|mu-1|ck|submit")
+          .expect(log).toHaveText("pd1|md-1|pu1|mu-1|ck1|submit")
           .click(HtmlLocator.label("CancelPD"))
           .expectDefaultPrevented(false)
           .expect(log).toHaveText(/\|pd-cancel\|pu\|ck\|ch$/)

@@ -18,6 +18,7 @@ import {
   Logger,
   type LogLevel,
   Option,
+  PubSub,
   Pull,
   Queue,
   Ref,
@@ -37,6 +38,7 @@ import { TestClock } from "effect/testing"
 import * as fc from "fast-check"
 import { assertCauseFail, assertFailure } from "./utils/assert.ts"
 import { chunkCoordination } from "./utils/chunkCoordination.ts"
+import { collectGarbage } from "./utils/gc.ts"
 
 describe("Stream", () => {
   describe("callback", () => {
@@ -320,6 +322,16 @@ describe("Stream", () => {
           { done: false, value: 1 },
           { done: false, value: 2 }
         ])
+      }))
+
+    it.effect("toAsyncIterable - rejects when a finalizer dies at stream end", () =>
+      Effect.gen(function*() {
+        const iterator = Stream.toAsyncIterable(
+          Stream.make(1).pipe(Stream.ensuring(Effect.die("finalizer")))
+        )[Symbol.asyncIterator]()
+        assert.deepStrictEqual(yield* Effect.promise(() => iterator.next()), { value: 1, done: false })
+        const error = yield* Effect.flip(Effect.tryPromise({ try: () => iterator.next(), catch: (error) => error }))
+        assert.strictEqual(error, "finalizer")
       }))
 
     it.effect("toAsyncIterable - return interrupts an in-flight pull", () =>
@@ -635,6 +647,26 @@ describe("Stream", () => {
           Stream.runCollect
         )
         assert.deepStrictEqual(result, [[1, 2], [3, 4], [5]])
+      }))
+
+    it.effect("fromIterable - closes the source iterator on early stop", () =>
+      Effect.gen(function*() {
+        let closed = 0
+        function* values() {
+          try {
+            yield 1
+            yield 2
+            yield 3
+          } finally {
+            closed++
+          }
+        }
+        const result = yield* Stream.fromIterable(values(), { chunkSize: 1 }).pipe(
+          Stream.take(1),
+          Stream.runCollect
+        )
+        assert.deepStrictEqual(result, [1])
+        assert.strictEqual(closed, 1)
       }))
 
     it.effect("fromIterable - normalizes the chunk size", () =>
@@ -1100,6 +1132,22 @@ describe("Stream", () => {
         )
         assertExitFailure(exit, Cause.fail("StreamError"))
         deepStrictEqual(events, ["ensuring", Exit.interrupt()])
+      }))
+
+    it.effect("run - restores upstream failures when interrupted during sink cleanup", () =>
+      Effect.gen(function*() {
+        const cleanupStarted = yield* Deferred.make<void>()
+        const finishCleanup = yield* Deferred.make<void>()
+        const sink = Sink.drain.pipe(
+          Sink.onExit(() =>
+            Deferred.succeed(cleanupStarted, void 0).pipe(Effect.andThen(Deferred.await(finishCleanup)))
+          )
+        )
+        const fiber = yield* Stream.fail("StreamError").pipe(Stream.run(sink), Effect.forkChild)
+        yield* Deferred.await(cleanupStarted)
+        fiber.interruptUnsafe()
+        yield* Deferred.succeed(finishCleanup, void 0)
+        assertExitFailure(yield* Fiber.await(fiber), Cause.combine(Cause.fail("StreamError"), Cause.interrupt()))
       }))
 
     it.effect("pipeThrough - upstream failures bypass sink error handlers", () =>
@@ -1639,6 +1687,16 @@ describe("Stream", () => {
             const exit = yield* Effect.exit(Stream.runCollect(mapped))
             assert.deepStrictEqual(reasonsOf(exit), [["Fail", "mapped"], ["Interrupt", 1], ["Die", defect]], name)
           }
+        }))
+
+      it.effect("unwrapReason keeps the other errors", () =>
+        Effect.gen(function*() {
+          class ReasonError extends Data.TaggedError("ReasonError")<{ readonly reason: MixedError }> {}
+          const exit = yield* Stream.failCause(Cause.fromReasons<ReasonError | "other">([
+            Cause.makeFailReason(new ReasonError({ reason: error })),
+            Cause.makeFailReason("other")
+          ])).pipe(Stream.unwrapReason("ReasonError"), Stream.runCollect, Effect.exit)
+          assert.deepStrictEqual(reasonsOf(exit), [["Fail", error], ["Fail", "other"]])
         }))
     })
   })
@@ -2374,6 +2432,37 @@ describe("Stream", () => {
           Effect.result
         )
         assertFailure(result, "Woops")
+      }))
+
+    // Reads up to four elements, keeps the first and returns the rest.
+    const takeFirst = Sink.take<number>(4).pipe(
+      Sink.flatMap(([first, ...rest]) => Sink.succeed(first, Array.isArrayNonEmpty(rest) ? rest : undefined))
+    )
+
+    it.effect("processes leftovers after the upstream ends", () =>
+      Effect.gen(function*() {
+        const result = yield* Stream.make(1, 2, 3).pipe(
+          Stream.transduce(takeFirst),
+          Stream.runCollect
+        )
+        assert.deepStrictEqual(result, [1, 2, 3])
+      }))
+
+    it.effect("processes leftovers before failing without pulling the upstream again", () =>
+      Effect.gen(function*() {
+        let pulls = 0
+        const failure: Pull.Pull<NonEmptyArray<number>, string> = Effect.suspend(() => {
+          pulls++
+          return Effect.fail("boom")
+        })
+        const result = yield* Stream.make(1, 2, 3).pipe(
+          Stream.concat(Stream.fromPull(Effect.succeed(failure))),
+          Stream.transduce(takeFirst),
+          Stream.catch((error) => Stream.make(error)),
+          Stream.runCollect
+        )
+        assert.deepStrictEqual(result, [1, 2, 3, "boom"])
+        assert.strictEqual(pulls, 1)
       }))
   })
 
@@ -3665,6 +3754,24 @@ describe("Stream", () => {
           Stream.runCollect
         )
         deepStrictEqual(result, [1])
+      }))
+
+    it.effect.each([
+      { units: 1, duration: Duration.zero },
+      { units: Infinity, duration: Duration.seconds(1) }
+    ])("throttleEnforce - infinite bandwidth %#", ({ duration, units }) =>
+      Effect.gen(function*() {
+        const result = yield* Stream.make(1, 2, 3, 4).pipe(
+          Stream.rechunk(1),
+          Stream.throttle({
+            cost: () => 1,
+            units,
+            duration,
+            strategy: "enforce"
+          }),
+          Stream.runCollect
+        )
+        deepStrictEqual(result, [1, 2, 3, 4])
       }))
 
     it.effect("throttleShape", () =>
@@ -6164,6 +6271,55 @@ describe("Stream", () => {
         )
         deepStrictEqual(result, [])
       }))
+
+    it.effect("timeoutOrElse - should not switch streams when interruptWhen completes the source", () =>
+      Effect.gen(function*() {
+        const result = yield* Stream.never.pipe(
+          Stream.interruptWhen(Effect.succeed(true)),
+          Stream.timeoutOrElse({
+            duration: "1 hour",
+            orElse: () => Stream.succeed("fallback")
+          }),
+          Stream.runCollect
+        )
+        deepStrictEqual(result, [])
+      }))
+
+    it.effect.each(["timeout", "timeoutOrElse"] as const)(
+      "%s does not leak internal defect when interrupted during source cleanup",
+      (kind) =>
+        Effect.gen(function*() {
+          const closing = yield* Deferred.make<void>()
+          const finishClosing = yield* Deferred.make<void>()
+          let fallbackCalled = false
+          const source = Stream.fromEffect(
+            Effect.never.pipe(
+              Effect.onInterrupt(() =>
+                Deferred.succeed(closing, void 0).pipe(Effect.andThen(Deferred.await(finishClosing)))
+              )
+            )
+          )
+          const fiber = yield* source.pipe(
+            kind === "timeout"
+              ? Stream.timeout("10 millis")
+              : Stream.timeoutOrElse({
+                duration: "10 millis",
+                orElse: () => {
+                  fallbackCalled = true
+                  return Stream.succeed("fallback")
+                }
+              }),
+            Stream.runDrain,
+            Effect.forkChild
+          )
+          yield* TestClock.adjust("10 millis")
+          yield* Deferred.await(closing)
+          fiber.interruptUnsafe()
+          yield* Deferred.succeed(finishClosing, void 0)
+          assertExitFailure(yield* Fiber.await(fiber), Cause.interrupt())
+          assert.isFalse(fallbackCalled)
+        })
+    )
   })
 
   describe("when", () => {
@@ -6357,6 +6513,88 @@ describe("Stream", () => {
       })))
   })
 
+  describe("PubSub sinks", () => {
+    it.effect("runIntoPubSub - stops pulling when the PubSub is shut down", () =>
+      Effect.gen(function*() {
+        const pubsub = yield* PubSub.unbounded<number>()
+        let pulled = 0
+        let finalized = false
+        yield* Stream.make(1, 2, 3).pipe(
+          Stream.rechunk(1),
+          Stream.tap((n) => {
+            pulled++
+            return n === 1 ? PubSub.shutdown(pubsub) : Effect.void
+          }),
+          Stream.ensuring(Effect.sync(() => {
+            finalized = true
+          })),
+          Stream.runIntoPubSub(pubsub)
+        )
+        strictEqual(pulled, 1)
+        strictEqual(finalized, true)
+      }))
+
+    it.effect("runIntoPubSub - keeps pulling when a dropping PubSub is full", () =>
+      Effect.gen(function*() {
+        const pubsub = yield* PubSub.dropping<number>(1)
+        const subscription = yield* PubSub.subscribe(pubsub)
+        let pulled = 0
+        yield* Stream.range(1, 3).pipe(
+          Stream.rechunk(1),
+          Stream.tap(() =>
+            Effect.sync(() => {
+              pulled++
+            })
+          ),
+          Stream.runIntoPubSub(pubsub)
+        )
+        strictEqual(pulled, 3)
+        deepStrictEqual(yield* PubSub.takeAll(subscription), [1])
+      }))
+
+    it.effect("toPubSub - stops pulling and keeps buffered messages when the PubSub is ended", () =>
+      Effect.gen(function*() {
+        let pulled = 0
+        let finalized = false
+        const pubsub = yield* Stream.fromEffectRepeat(Effect.map(Effect.sleep("10 millis"), () => ++pulled)).pipe(
+          Stream.ensuring(Effect.sync(() => {
+            finalized = true
+          })),
+          Stream.toPubSub({ capacity: "unbounded" })
+        )
+        const subscription = yield* PubSub.subscribe(pubsub)
+        yield* TestClock.adjust("15 millis")
+        yield* PubSub.end(pubsub, 0)
+        yield* TestClock.adjust("1 second")
+        strictEqual(pulled, 2)
+        strictEqual(finalized, true)
+        strictEqual(yield* PubSub.take(subscription), 1)
+        strictEqual(yield* PubSub.take(subscription), 0)
+      }))
+
+    it.effect("toPubSubTake - stops pulling when the PubSub is shut down", () =>
+      Effect.gen(function*() {
+        let pulled = 0
+        let finalized = false
+        const pubsub = yield* Stream.make(1, 2, 3).pipe(
+          Stream.rechunk(1),
+          Stream.tap(() =>
+            Effect.sync(() => {
+              pulled++
+            })
+          ),
+          Stream.ensuring(Effect.sync(() => {
+            finalized = true
+          })),
+          Stream.toPubSubTake({ capacity: "unbounded" })
+        )
+        yield* PubSub.shutdown(pubsub)
+        yield* Effect.yieldNow
+        strictEqual(pulled, 0)
+        strictEqual(finalized, true)
+      }))
+  })
+
   describe("broadcast", () => {
     it.effect("ends a subscriber that subscribes after the upstream has ended", () =>
       Effect.gen(function*() {
@@ -6488,6 +6726,58 @@ describe("Stream", () => {
         ], { concurrency: "unbounded" })
 
         assert.deepStrictEqual(result, [1])
+      }))
+  })
+
+  describe("changesWithEffect", () => {
+    it.effect.skipIf(process.versions.bun !== undefined || process.versions.deno !== undefined)(
+      "does not retain skipped elements before the next emit",
+      () =>
+        Effect.gen(function*() {
+          const references: Array<WeakRef<{ readonly id: number }>> = []
+          const control = new WeakRef({})
+          let retainedIds: Array<number> | undefined
+
+          const result = yield* Stream.range(0, 10).pipe(
+            Stream.rechunk(1),
+            Stream.map((id) => ({ id })),
+            Stream.changesWithEffect((current, last) =>
+              Effect.gen(function*() {
+                if (current.id < 10) {
+                  references.push(new WeakRef(current))
+                  return true
+                }
+                yield* collectGarbage
+                assert.isUndefined(control.deref())
+                retainedIds = references.flatMap((reference) => {
+                  const value = reference.deref()
+                  return value === undefined ? [] : [value.id]
+                })
+                return current.id === last.id
+              })
+            ),
+            Stream.runCollect
+          )
+
+          assert.deepStrictEqual(result, [{ id: 0 }, { id: 10 }])
+          assert.strictEqual(references.length, 9)
+          assert.deepStrictEqual(retainedIds, [])
+        })
+    )
+
+    it.effect("can be interrupted while skipping elements from a synchronous pull", () =>
+      Effect.gen(function*() {
+        let calls = 0
+        const fiber = yield* Stream.fromPull(Effect.succeed(Effect.succeed(Array.of(1)))).pipe(
+          // Stop skipping eventually, so that a loop that never yields fails instead of hanging.
+          Stream.changesWithEffect(() => Effect.succeed(++calls < 10_000)),
+          Stream.take(2),
+          Stream.runDrain,
+          Effect.forkChild
+        )
+        yield* Effect.yieldNow
+        yield* Fiber.interrupt(fiber)
+        assert.isTrue(Exit.hasInterrupts(yield* Fiber.await(fiber)))
       }))
   })
 })

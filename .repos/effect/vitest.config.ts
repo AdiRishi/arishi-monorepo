@@ -2,6 +2,7 @@ import * as NativeVitest from "@effect/ui-native/node/NativeVitest"
 import * as os from "node:os"
 import * as path from "node:path"
 import { defineConfig, mergeConfig, type ViteUserConfig } from "vitest/config"
+import NativeMacosConfig from "./examples/ui/native-macos/vitest.config.ts"
 
 const isDeno = process.versions.deno !== undefined
 const isBun = process.versions.bun !== undefined
@@ -59,13 +60,14 @@ export const exclude = [
 ]
 
 // Each of these files needs its own module graph: the schema suites install
-// compilers into the global registry, which cannot be undone, and the
-// effect/ui/kit suites leave DOM state behind that breaks later kit files.
+// compilers into the global registry, LazyQuery.test.ts expects effect/ui/Query
+// unloaded at startup, and the effect/ui/kit suites leave DOM state behind.
 const effectIsolatedTests = [
   "test/schema/HMR.test.ts",
   "test/schema/SchemaAOTCompiler*.test.ts",
   "test/schema/SchemaCompiler*.test.ts",
   "test/schema/SchemaJITCompiler*.test.ts",
+  "test/ui/html/LazyQuery.test.ts",
   "test/ui/kit/**/*.test.ts"
 ]
 
@@ -93,8 +95,8 @@ export default defineConfig({
       reportsDirectory: "coverage",
       exclude
     },
-    // The shared cluster storage suite runs MSSQL alongside the other databases.
-    ...(mssqlIntegrationTestsDisabled ? { testNamePattern: /^(?!.*SqlMessageStorage > mssql > )/ } : {}),
+    // The shared cluster storage suites run MSSQL alongside the other databases.
+    ...(mssqlIntegrationTestsDisabled ? { testNamePattern: /^(?!.*Sql(?:Message|Runner)Storage > mssql > )/ } : {}),
     projects: [
       ...project("scripts", "scripts", true, { test: { include: ["**/*.test.ts"] } }),
       // Node reuses workers across effect test files, which skips re-importing
@@ -148,7 +150,20 @@ export default defineConfig({
           conditions: ["browser"]
         },
         test: {
-          environment: "jsdom"
+          environment: "jsdom",
+          exclude: [...exclude, "test/server.test.ts"]
+        }
+      }),
+      // Solid's server build reports signal writes only under "development".
+      ...project("@effect/atom-solid-server", "packages/atom/solid", true, {
+        ssr: {
+          resolve: {
+            conditions: ["node", "development"]
+          }
+        },
+        test: {
+          include: ["test/server.test.ts"],
+          server: { deps: { inline: ["solid-js"] } }
         }
       }),
       ...project("@effect/atom-vue", "packages/atom/vue", true, {
@@ -157,6 +172,7 @@ export default defineConfig({
         }
       }),
       ...project("@effect/opentelemetry", "packages/opentelemetry"),
+      ...project("create-effect-ui", "packages/ui/create"),
       // The UI host packages run on Node: NativeVitest needs Node's module hooks and OpenTUI needs its FFI.
       ...project("@effect/ui-devtools", "packages/ui/devtools", isNode && uiTestsEnabled),
       ...project("@effect/ui-native", "packages/ui/native", isNode && uiTestsEnabled, {
@@ -173,8 +189,8 @@ export default defineConfig({
         test: { execArgv: ["--experimental-ffi"] }
       }),
       ...project("examples/ui/native-macos", "examples/ui/native-macos", isNode && uiTestsEnabled, {
-        root: "examples/ui/native-macos",
-        plugins: [NativeVitest.plugin({ platform: "macos" })]
+        ...NativeMacosConfig,
+        root: "examples/ui/native-macos"
       }),
       // The example apps keep their tests beside their sources. The terminal ones run OpenTUI.
       ...project("examples/ui", "examples/ui", isNode && uiTestsEnabled, {

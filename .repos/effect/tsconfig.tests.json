@@ -3,7 +3,9 @@
   "extends": "./tsconfig.base.json",
   "references": [{ "path": "tsconfig.packages.json" }],
   "include": [
-    "**/vitest.*.ts", // All vitest config files across all packages
+    "./vitest.*.ts",
+    "./examples/ui/native-macos/vitest.config.ts",
+    "./packages/**/vitest.*.ts",
     "./bundle/**/*.ts", // Bundle size test files
     "./packages/*/test/**/*.ts",
     "./packages/*/test/**/*.json",

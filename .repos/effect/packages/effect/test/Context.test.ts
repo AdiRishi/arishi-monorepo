@@ -228,7 +228,101 @@ describe("Context", () => {
     const left = Context.makeUnsafe<never>(base)
 
     strictEqual((Context.merge(left, Context.make(B, 2)) as unknown as ContextInternals).base, base)
+    const replaced = Context.merge(Context.add(left, B, 2), Context.make(B, 3))
+    strictEqual((replaced as unknown as ContextInternals).base, base)
+    deepStrictEqual([...replaced.mapUnsafe], [[A.key, 1], [B.key, 3]])
+    assertTrue(Context.hasSameCache(left, replaced))
     assertFalse(Context.hasSameCache(left, Context.merge(left, Context.make(Cached, 1))))
+    const shallow = Context.makeUnsafe<never>(base, { maxDepth: 1 })
+    const overflow = Context.merge(shallow, Context.make(B, 2).pipe(Context.add(Cached, 1)))
+    assertFalse(Context.hasSameCache(shallow, overflow))
+    const baseHit = Context.merge(left, Context.make(A, 2).pipe(Context.add(Cached, 1)))
+    assertFalse(Context.hasSameCache(left, baseHit))
+  })
+
+  it("merges a context derived from the left-hand side without copying", () => {
+    const Cached = Context.Service<number>("ContextTest/MergeStale", { fiberCached: true })
+    const base = new Map([[A.key, 1], [B.key, 2]])
+    const left = Context.makeUnsafe<never>(base)
+    const same = Context.merge(left, left)
+    const extended = Context.merge(left, Context.add(left, A, 2))
+
+    strictEqual((same as unknown as ContextInternals).base, base)
+    strictEqual((extended as unknown as ContextInternals).base, base)
+    deepStrictEqual([...same.mapUnsafe], [[A.key, 1], [B.key, 2]])
+    deepStrictEqual([...extended.mapUnsafe], [[A.key, 2], [B.key, 2]])
+
+    // Older copies use the context as its own root and may not know every fiber-cached key
+    const legacy = Context.makeUnsafe<never>(base)
+    Object.assign(legacy, { cacheRoot: legacy })
+    assertTrue((Context.merge(legacy, legacy) as unknown as ContextInternals).base !== base)
+
+    const stale = Object.assign(Context.add(left, Cached, 2), {
+      cacheRoot: (left as unknown as { cacheRoot: unknown }).cacheRoot
+    })
+    assertFalse(Context.hasSameCache(left, Context.merge(left, stale)))
+    assertFalse(Context.hasSameCache(left, Context.merge(stale, stale)))
+  })
+
+  it("merges diverging contexts from the same base without copying", () => {
+    class CountingMap<K, V> extends Map<K, V> {
+      copies = 0
+      override [Symbol.iterator](): MapIterator<[K, V]> {
+        this.copies++
+        return super[Symbol.iterator]()
+      }
+      override forEach(callbackfn: (value: V, key: K, map: Map<K, V>) => void, thisArg?: unknown): void {
+        this.copies++
+        return super.forEach(callbackfn, thisArg)
+      }
+    }
+
+    const D = Context.Service<number>("ContextTest/D")
+    const E = Context.Service<number>("ContextTest/E")
+    const baseEntries: Array<[string, number]> = [
+      [A.key, 1],
+      [B.key, 2],
+      ...Array.from({ length: 10 }, (_, i): [string, number] => [`ContextTest/Shared${i}`, i])
+    ]
+    const base = new CountingMap(baseEntries)
+    const root = Context.makeUnsafe<never>(base)
+    const left = root.pipe(Context.add(A, 10), Context.add(C, 3), Context.add(D, 4))
+    const right = root.pipe(Context.add(B, 20), Context.add(C, 30), Context.add(E, 5))
+
+    const merged = Context.merge(left, right)
+
+    strictEqual(base.copies, 0)
+    assertTrue(merged !== left && merged !== right)
+    strictEqual(Context.getUnsafe(merged, A), 1)
+    strictEqual(Context.getUnsafe(merged, B), 20)
+    strictEqual(Context.getUnsafe(merged, C), 30)
+    strictEqual(Context.getUnsafe(merged, D), 4)
+    strictEqual(Context.getUnsafe(merged, E), 5)
+    strictEqual(base.copies, 0)
+    deepStrictEqual([...merged.mapUnsafe], [
+      [A.key, 1],
+      [B.key, 20],
+      ...baseEntries.slice(2),
+      [C.key, 30],
+      [D.key, 4],
+      [E.key, 5]
+    ])
+
+    // Too many combined overlays to share the base, so it is copied once
+    const shallow = Context.makeUnsafe<never>(base, { maxDepth: 2 })
+    base.copies = 0
+    const overflow = Context.merge(
+      shallow.pipe(Context.add(A, 10), Context.add(C, 3)),
+      shallow.pipe(Context.add(D, 4), Context.add(E, 5))
+    )
+    strictEqual(base.copies, 1)
+    deepStrictEqual([...overflow.mapUnsafe], [...baseEntries, [C.key, 3], [D.key, 4], [E.key, 5]])
+  })
+
+  it("merge returns the left-hand side when the right-hand side is its empty parent", () => {
+    const parent = Context.makeUnsafe<never>(new Map())
+    const left = Context.add(parent, A, 1)
+    strictEqual(Context.merge(left, parent), left)
   })
 
   it.effect.skipIf(process.versions.bun !== undefined || process.versions.deno !== undefined)(

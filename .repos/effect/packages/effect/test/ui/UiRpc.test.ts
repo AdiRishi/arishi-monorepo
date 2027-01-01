@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it } from "@effect/vitest"
-import { Cause, Context, Effect, Exit, Fiber, Layer, Queue, Schema, Stream } from "effect"
+import { Cause, Context, Effect, Exit, Fiber, Layer, Option, Queue, Schema, Stream } from "effect"
 import { HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { AsyncResult } from "effect/reactivity"
 import { Rpc, type RpcClient, RpcClientError, RpcGroup, RpcMiddleware, RpcTest } from "effect/rpc"
@@ -45,7 +45,8 @@ const failures: Record<number, RpcClientError.RpcClientError> = {
   3: statusCodeError(502),
   4: clientError(new Socket.SocketCloseError({ code: 1011, closeReason: "s3cret" })),
   5: clientError(new RpcClientError.RpcClientDefect({ message: "s3cret", cause: new Error("s3cret") })),
-  6: clientError(new WorkerError.WorkerSpawnError({ message: "s3cret", cause: new Error("s3cret") }))
+  6: clientError(new WorkerError.WorkerSpawnError({ message: "s3cret", cause: new Error("s3cret") })),
+  7: clientError(new Socket.SocketOpenError({ kind: "Unknown", status: 401, cause: new Error("s3cret") }))
 }
 
 class GetTodo extends UiRpc.QueryService<GetTodo>()("todos/GetTodo", {
@@ -90,7 +91,7 @@ describe("UiRpc", () => {
       message: Schema.Never,
       queries: {
         health: { query: Health, args: () => ({}) },
-        todos: { queryMany: GetTodo, args: () => [1, 2, 3, 4, 5, 6].map((id) => ({ id })) }
+        todos: { queryMany: GetTodo, args: () => [1, 2, 3, 4, 5, 6, 7].map((id) => ({ id })) }
       }
     }).make({
       init: () => ({}),
@@ -113,7 +114,8 @@ describe("UiRpc", () => {
         "StatusCodeError (502)",
         "SocketCloseError (1011)",
         "RpcClientDefect",
-        "WorkerSpawnError"
+        "WorkerSpawnError",
+        "SocketOpenError (401)"
       ].join("")
       // The browser renders its decoded errors to the server's text, without fetching.
       assert.deepStrictEqual(rendered.root.frames(), [text])
@@ -196,6 +198,52 @@ describe("UiRpc", () => {
     }).pipe(
       Effect.provide(
         Layer.mergeAll(Find.layer, Count.layer, TestQuery.layer()).pipe(
+          Layer.provide(Layer.effect(Client, RpcTest.makeClient(Rpcs))),
+          Layer.provide(handlers)
+        )
+      )
+    )
+  })
+
+  it.effect("an infinite query sends the cursor and joins the pages", () => {
+    const Rpcs = RpcGroup.make(
+      Rpc.make("ListTodos", {
+        payload: { list: Schema.String, after: Schema.optional(Schema.Int) },
+        success: Schema.Struct({ todos: Schema.Array(Todo), next: Schema.optional(Schema.Int) })
+      })
+    )
+    class Client extends Context.Service<
+      Client,
+      RpcClient.FromGroup<typeof Rpcs, RpcClientError.RpcClientError>
+    >()("Client") {}
+    class ListTodos extends UiRpc.InfiniteService<ListTodos>()("todos/ListTodos", {
+      group: Rpcs,
+      client: Client,
+      tag: "ListTodos",
+      args: { list: Schema.String },
+      cursor: Schema.Int,
+      request: ({ list }, cursor) => ({ payload: { list, after: Option.getOrUndefined(cursor) } }),
+      items: (page) => page.todos,
+      key: (todo) => String(todo.id),
+      next: (lastPage) => Option.fromUndefinedOr(lastPage.next),
+      staleTime: Infinity
+    }) {}
+    const handlers = Rpcs.toLayer({
+      ListTodos: ({ after, list }) =>
+        Effect.succeed(
+          after === undefined
+            ? { todos: [{ id: 1, title: `${list} one` }], next: 1 }
+            : { todos: [{ id: after + 1, title: `${list} two` }] }
+        )
+    })
+    const inbox = { list: "inbox" }
+    return Effect.gen(function*() {
+      yield* ListTodos.get(inbox)
+      const { pages } = yield* ListTodos.loadMore(inbox)
+      assert.deepStrictEqual(ListTodos.items(pages), [{ id: 1, title: "inbox one" }, { id: 2, title: "inbox two" }])
+    }).pipe(
+      Effect.provide(
+        Layer.merge(ListTodos.layer, TestQuery.layer()).pipe(
           Layer.provide(Layer.effect(Client, RpcTest.makeClient(Rpcs))),
           Layer.provide(handlers)
         )

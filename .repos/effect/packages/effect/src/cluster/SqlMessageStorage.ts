@@ -454,10 +454,9 @@ export const makeEncodedStorage: (options?: {
   })
   const sqlNow = sql.literal(sqlNowString)
 
-  const wrapString = sql.onDialectOrElse({
-    mssql: () => (s: string) => `N'${s}'`,
-    orElse: () => (s: string) => `'${s}'`
-  })
+  // Not N'' on mssql: comparing the VARCHAR shard_id with NVARCHAR can prevent
+  // index seeks
+  const wrapString = (s: string) => `'${s}'`
   const forUpdate = sql.onDialectOrElse({
     mssql: () => sql.literal(""),
     sqlite: () => sql.literal(""),
@@ -474,6 +473,13 @@ export const makeEncodedStorage: (options?: {
     mssql: () => sql.literal("WITH (UPDLOCK, READPAST, REPEATABLEREAD)"),
     orElse: () => sql.literal("")
   })
+  // saveReply locks a row before its index entries, the reverse of the claim
+  // query, so waiting for it can deadlock. The shard index keeps the claim from
+  // locking other runners' messages, which their claims would then skip.
+  const claimHint = sql.onDialectOrElse({
+    mssql: () => sql`WITH (UPDLOCK, READPAST, READCOMMITTEDLOCK, ROWLOCK, INDEX(${sql(messagesTable + "_shard_idx")}))`,
+    orElse: () => emptyFragment
+  })
   const forUpdateSkipLocked = sql.onDialectOrElse({
     mssql: () => sql.literal(""),
     sqlite: () => sql.literal(""),
@@ -482,6 +488,8 @@ export const makeEncodedStorage: (options?: {
   // Writes to a request's replies lock its row first, in deleteProcessed's
   // order, so they cannot deadlock. An empty result means it was deleted, or
   // does not match the filter.
+  // An mssql claim reads replies while it holds message locks, so mssql
+  // writers also write a request's other messages before its replies.
   const lockRequest = (requestId: string, filter: Fragment = emptyFragment) =>
     sql`SELECT 1 FROM ${messagesTableSql} ${updateLock} WHERE id = ${requestId} ${filter} ${forUpdate}`
   // mssql can scan the clustered index on small tables and deadlock on other
@@ -499,36 +507,96 @@ export const makeEncodedStorage: (options?: {
         WHERE processed = ${sqlFalse} AND request_id = ${requestId} AND kind = ${messageKindAckChunk}
       `
   })
+  // Runs in clearReplies' transaction, after lockRequest
+  const deleteReplies: (requestId: string) => Effect.Effect<unknown, SqlError> = sql.onDialectOrElse({
+    mssql: () => (requestId) =>
+      sql`
+        DELETE r FROM ${repliesTableSql} r WITH (INDEX(${sql(repliesTable + "_request_lookup_idx")}))
+        WHERE r.request_id = ${requestId}
+      `,
+    // Deleting by request_id takes gap locks that deadlock with replies to
+    // other requests, so find the ids unlocked and delete by unique id. In a
+    // caller's transaction that read may use an older snapshot and miss
+    // replies, so delete by request_id there.
+    mysql: () => (requestId) =>
+      Effect.flatMap(
+        Effect.serviceOption(sql.transactionService),
+        (transaction) =>
+          Option.isSome(transaction) && transaction.value[1] > 0
+            ? sql`DELETE FROM ${repliesTableSql} WHERE request_id = ${requestId}`
+            : Effect.flatMap(
+              sql<{ id: string | bigint }>`SELECT ${idColumn} FROM ${repliesTableSql} WHERE request_id = ${requestId}`,
+              (rows) =>
+                rows.length === 0 ? Effect.void : sql`
+                DELETE FROM ${repliesTableSql} WHERE id IN (${sql.literal(rows.map((row) => String(row.id)).join(","))})
+              `.unprepared
+            )
+      ).pipe(Effect.provideService(SqlClient.SafeIntegers, true)),
+    orElse: () => (requestId) => sql`DELETE FROM ${repliesTableSql} WHERE request_id = ${requestId}`
+  })
   const deleteRequests: (ids: Fragment) => Effect.Effect<unknown, SqlError> = sql.onDialectOrElse({
+    // Messages before replies: see lockRequest
     mssql: () => (ids) =>
       Effect.andThen(
         sql`
-          DELETE r FROM ${repliesTableSql} r WITH (INDEX(${sql(repliesTable + "_request_lookup_idx")}))
-          WHERE r.request_id IN (${ids})
-        `,
-        sql`
           DELETE m FROM ${messagesTableSql} m WITH (INDEX(${sql(messagesTable + "_request_id_idx")}))
           WHERE m.request_id IN (${ids})
-        `
+        `.unprepared,
+        sql`
+          DELETE r FROM ${repliesTableSql} r WITH (INDEX(${sql(repliesTable + "_request_lookup_idx")}))
+          WHERE r.request_id IN (${ids})
+        `.unprepared
       ),
     // A scanning DELETE locks every row it reads and can deadlock. MySQL
     // ignores FORCE INDEX here, so an optimizer hint keeps it on the index.
     // Servers without hints (before 8.0.20, MariaDB) rely on cleanupIsolation.
+    // Unprepared, because MySQL would keep one prepared statement per set of
+    // ids until the server's limit is reached.
     mysql: () => (ids) =>
       Effect.andThen(
         sql`
           DELETE /*+ INDEX(${repliesTableSql} ${sql(repliesTable + "_request_lookup_idx")}) */
           FROM ${repliesTableSql} WHERE request_id IN (${ids})
-        `,
+        `.unprepared,
         sql`
           DELETE /*+ INDEX(${messagesTableSql} ${sql(messagesTable + "_request_id_idx")}) */
           FROM ${messagesTableSql} WHERE request_id IN (${ids})
-        `
+        `.unprepared
       ),
     orElse: () => (ids) =>
       Effect.andThen(
-        sql`DELETE FROM ${repliesTableSql} WHERE request_id IN (${ids})`,
-        sql`DELETE FROM ${messagesTableSql} WHERE request_id IN (${ids})`
+        sql`DELETE FROM ${repliesTableSql} WHERE request_id IN (${ids})`.unprepared,
+        sql`DELETE FROM ${messagesTableSql} WHERE request_id IN (${ids})`.unprepared
+      )
+  })
+  const deleteAddress: (
+    address: EntityAddress.EntityAddress
+  ) => Effect.Effect<unknown, SqlError> = sql.onDialectOrElse({
+    // Messages before replies: see lockRequest
+    mssql: () => (address) =>
+      sql`
+        DECLARE @deleted TABLE (id BIGINT PRIMARY KEY);
+        DELETE FROM ${messagesTableSql}
+        OUTPUT deleted.id INTO @deleted
+        WHERE entity_type = ${address.entityType} AND entity_id = ${address.entityId};
+        DELETE r FROM ${repliesTableSql} r WITH (INDEX(${sql(repliesTable + "_request_lookup_idx")}))
+        WHERE r.request_id IN (SELECT id FROM @deleted);
+      `,
+    orElse: () => (address) =>
+      Effect.andThen(
+        sql`
+          DELETE FROM ${repliesTableSql}
+          WHERE request_id IN (
+            SELECT id FROM ${messagesTableSql}
+            WHERE entity_type = ${address.entityType}
+            AND entity_id = ${address.entityId}
+          )
+        `,
+        sql`
+          DELETE FROM ${messagesTableSql}
+          WHERE entity_type = ${address.entityType}
+          AND entity_id = ${address.entityId}
+        `
       )
   })
   // Gap locks at MySQL's default REPEATABLE READ let a scanning DELETE
@@ -548,18 +616,18 @@ export const makeEncodedStorage: (options?: {
   ) => Effect.Effect<ReadonlyArray<{ id: string | bigint }>, SqlError> = sql.onDialectOrElse({
     // A MySQL locking scan also locks ineligible rows, in the opposite order
     // to lockRequest, so find candidates unlocked, then lock them by id and
-    // recheck them
+    // recheck them. Unprepared, like deleteRequests.
     mysql: () => (eligible, limit) =>
       Effect.flatMap(
         sql<{ id: string | bigint }>`
           SELECT id FROM ${messagesTableSql} WHERE ${eligible} ORDER BY last_reply_id ASC ${limitFragment(limit)}
-        `,
+        `.unprepared,
         (candidates) =>
           candidates.length === 0 ? Effect.succeed(candidates) : sql<{ id: string | bigint }>`
             SELECT id FROM ${messagesTableSql} FORCE INDEX (id)
             WHERE id IN (${sql.literal(candidates.map((row) => String(row.id)).join(","))}) AND ${eligible}
             FOR UPDATE SKIP LOCKED
-          `
+          `.unprepared
       ),
     orElse: () => (eligible, limit) =>
       sql<{ id: string | bigint }>`
@@ -652,7 +720,7 @@ export const makeEncodedStorage: (options?: {
     orElse: () => (shardIds: ReadonlyArray<string>, now: number, filters: UnprocessedFilters) =>
       sql<MessageJoinRow>`
         SELECT ${messageJoinColumns}
-        FROM ${messagesTableSql} m ${updateLock}
+        FROM ${messagesTableSql} m ${claimHint}
         LEFT JOIN ${repliesTableSql} r ON r.id = m.last_reply_id
         WHERE m.shard_id IN (${sql.literal(shardIds.map(wrapString).join(","))})
         ${filters.addressFilter}
@@ -703,13 +771,13 @@ export const makeEncodedStorage: (options?: {
       UPDATE ${messagesTableSql}
       SET last_read = NULL
       WHERE id IN (SELECT id FROM messages)
-    `,
+    `.unprepared,
     orElse: () => (filter: Fragment) =>
       sql`
       UPDATE ${messagesTableSql}
       SET last_read = NULL
       WHERE processed = ${sqlFalse} AND ${filter}
-    `
+    `.unprepared
   })
 
   const encoded: MessageStorage.Encoded = {
@@ -737,8 +805,8 @@ export const makeEncodedStorage: (options?: {
                 Effect.succeed([]) :
                 envelope._tag === "Interrupt" ?
                 insertRow :
-                sql`UPDATE ${repliesTableSql} SET acked = ${sqlTrue} WHERE id = ${envelope.replyId}`.pipe(
-                  Effect.andThen(markAcksProcessed(envelope.requestId)),
+                markAcksProcessed(envelope.requestId).pipe(
+                  Effect.andThen(sql`UPDATE ${repliesTableSql} SET acked = ${sqlTrue} WHERE id = ${envelope.replyId}`),
                   Effect.andThen(insertRow)
                 )
             ),
@@ -815,10 +883,12 @@ export const makeEncodedStorage: (options?: {
         // Lock and check the current reply before mutating any of the request family.
         const current = yield* lockRequest(id, stamped)
         if (expectedReplyId !== undefined && current.length === 0) return
-        yield* sql`DELETE FROM ${repliesTableSql} WHERE request_id = ${id} AND kind = 0`
-        yield* sql`DELETE FROM ${messagesTableSql} WHERE request_id = ${id} AND kind = ${messageKindInterrupt} ${stamped}`
+        // Acknowledgements are always deleted, because their chunks are.
+        yield* sql`DELETE FROM ${messagesTableSql} WHERE request_id = ${id}
+          AND (kind = ${messageKindAckChunk} OR (kind = ${messageKindInterrupt} ${stamped}))`
         yield* sql`UPDATE ${messagesTableSql} SET processed = ${sqlFalse}, last_reply_id = NULL, last_read = NULL
           WHERE request_id = ${id} ${stamped}`
+        yield* deleteReplies(id)
       },
       sql.withTransaction,
       PersistenceError.refail,
@@ -981,21 +1051,7 @@ export const makeEncodedStorage: (options?: {
         ),
 
     clearAddress: (address) =>
-      sql`
-        DELETE FROM ${repliesTableSql}
-        WHERE request_id IN (
-          SELECT id FROM ${messagesTableSql}
-          WHERE entity_type = ${address.entityType}
-          AND entity_id = ${address.entityId}
-        )
-      `.pipe(
-        Effect.andThen(
-          sql`
-            DELETE FROM ${messagesTableSql}
-            WHERE entity_type = ${address.entityType}
-            AND entity_id = ${address.entityId}
-          `
-        ),
+      deleteAddress(address).pipe(
         sql.withTransaction,
         Effect.asVoid,
         PersistenceError.refail,

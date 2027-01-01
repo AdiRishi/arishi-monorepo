@@ -278,9 +278,9 @@ export interface SelectOptions {
 export type PointerType = "mouse" | "touch" | "pen" | ""
 
 /**
- * The payload of `click`, `dblclick`, `contextmenu`, `mousedown`,
- * `mouseup` and the pointer events: the button, the position in the
- * viewport, the modifier keys, and the pointer.
+ * The payload of `contextmenu` and the pointer events, and the base of
+ * `ClickPayload`: the button, the position in the viewport, the modifier
+ * keys, and the pointer.
  *
  * **Details**
  *
@@ -309,6 +309,30 @@ export interface PointerPayload {
 }
 
 /**
+ * The payload of `click`, `dblclick`, `mousedown` and `mouseup`: a
+ * `PointerPayload` with `clickCount`, the number of clicks in quick
+ * succession at the same place, this one included.
+ *
+ * **Details**
+ *
+ * `clickCount` is the DOM event's `detail`. A double-click sends `click` with
+ * 1, `click` with 2, then `dblclick` with 2. A click from the keyboard or a
+ * script has 0.
+ *
+ * **Gotchas**
+ *
+ * The browser counts any click that soon follows another, so a handler that
+ * ignores `clickCount > 1` also ignores a deliberate quick second click.
+ *
+ * @stability experimental
+ * @category events
+ * @since 4.2.2
+ */
+export interface ClickPayload extends PointerPayload {
+  readonly clickCount: number
+}
+
+/**
  * The payload of `keydown` and `keyup`. `code` is the physical key's
  * `KeyboardEvent.code`, such as `"KeyW"`, or `""` when unavailable. `composing`
  * is true while an input method composes text, including for the key that ends
@@ -317,6 +341,13 @@ export interface PointerPayload {
  * **Details**
  *
  * `repeat` is true while a key is held down and firing auto-repeats.
+ *
+ * `pressedElsewhere` is true on a `keyup` whose key went down outside the
+ * element holding the handler, as when a button opens a popup on Enter's
+ * `keydown` and focus moves to a field in it before the key is released. A
+ * handler acting on `keyup` can leave those to the element that was pressed.
+ * It's false on `keydown`, and on an event with no `code` whose `key` is a
+ * character, since that can change before the release.
  *
  * `editable` is true when the event's innermost target (through open shadow
  * roots) takes typed characters: a `textarea`, a `select`, an `input` other
@@ -341,6 +372,7 @@ export interface KeyPayload extends SelectionPayload {
   readonly meta: boolean
   readonly composing: boolean
   readonly repeat: boolean
+  readonly pressedElsewhere: boolean
   readonly editable: boolean
 }
 
@@ -772,11 +804,11 @@ export interface FocusOutPayload extends FocusWithinPayload, BlurPayload {}
  * @since 4.2.0
  */
 export interface Events {
-  readonly click: PointerPayload
-  readonly dblclick: PointerPayload
+  readonly click: ClickPayload
+  readonly dblclick: ClickPayload
   readonly contextmenu: PointerPayload
-  readonly mousedown: PointerPayload
-  readonly mouseup: PointerPayload
+  readonly mousedown: ClickPayload
+  readonly mouseup: ClickPayload
   readonly pointerdown: PointerPayload
   readonly pointermove: PointerPayload
   readonly pointerup: PointerPayload
@@ -1145,11 +1177,13 @@ export class VoidElement<
    * Declarations written through `element.style` (such as from `onMount`)
    * whose value or priority differs from the previous view's survive when the
    * view's style text changes and win over the view on the same property,
-   * except shorthands set to a `var()` value. A Content Security Policy must
-   * allow inline style attributes (for example,
-   * `style-src-attr 'unsafe-inline'`). Values are not
-   * parsed: a semicolon can start another declaration. Do not pass untrusted
-   * input as a raw value.
+   * except shorthands set to a `var()` value.
+   *
+   * `BrowserHost` applies both `style` and `attr("style", text)` through the
+   * CSS object model, so they work under `style-src-attr 'none'` and the
+   * browser can normalize the style text. Server-rendered HTML still requires
+   * a policy that allows inline style attributes. Only use trusted CSS values.
+   * A semicolon in a value can start another declaration.
    *
    * **Example** (Defining inline styles)
    *
@@ -1342,10 +1376,24 @@ export class VoidElement<
    * layer or light dismiss: `open` sets a `dialog`'s `open` attribute or
    * clears another element's `hidden`.
    *
+   * `source` is the id of the element the popover shows from, such as the
+   * button that opens it, looked up in the popover's document or shadow root
+   * each time it shows. The browser then puts the popover just after that
+   * element in Tab order and anchors it there. Tab order stays document
+   * order when no element has that id, in a browser without
+   * `showPopover({ source })`, or without the Popover API. When `source`
+   * changes or is removed while the popover shows, the host shows it again,
+   * keeping focus, once no layer it showed above the popover still shows.
+   *
    * @since 4.2.0
    */
-  popover(mode: PopoverMode, open: boolean): this {
-    return this.attr("popover", mode).prop("popoverOpen", open)
+  popover(
+    mode: PopoverMode,
+    open: boolean,
+    options?: { readonly source?: string | undefined } | undefined
+  ): this {
+    const popover = this.attr("popover", mode).prop("popoverOpen", open)
+    return options?.source === undefined ? popover : popover.prop("popoverSource", options.source)
   }
   /**
    * Makes this element a drag source carrying `data`, strings by type such
@@ -2371,7 +2419,8 @@ export interface CustomElementBuilder<
   popover(
     this: Undeclared<P, "popover">,
     mode: PopoverMode,
-    open: boolean
+    open: boolean,
+    options?: { readonly source?: string | undefined } | undefined
   ): this
   draggable(
     this: Undeclared<P, "draggable">,

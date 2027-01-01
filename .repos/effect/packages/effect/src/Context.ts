@@ -527,7 +527,7 @@ const makeFlat = <Services>(
 const makeOverlay = <Services>(
   cacheRoot: CacheRoot | undefined,
   base: ReadonlyMap<string, any>,
-  overlay: Overlay,
+  overlay: Overlay | undefined,
   depth: number,
   maxDepth: number
 ): ContextImpl<Services> => {
@@ -835,7 +835,7 @@ const emptyContext = makeUnsafe(new Map())
 export const make = <I, S>(
   key: Key<I, S>,
   service: Types.NoInfer<S>
-): Context<I> => makeUnsafe(new Map([[key.key, service]]))
+): Context<I> => makeUnsafe(new Map<string, any>().set(key.key, service))
 
 /**
  * Adds a service to a given `Context`.
@@ -1310,8 +1310,15 @@ export const getOption: {
  *
  * The result shares the map underlying `self` when the overlays of `self` and
  * the services of `that` together have at most `maxDepth` distinct keys (see
- * {@link makeUnsafe}) and none of those keys is in that map. Otherwise `self`
- * is copied, so a replaced service is not kept alive.
+ * {@link makeUnsafe}) and none of `that`'s keys is in that map. Otherwise
+ * `self` is copied, so a replaced service is not kept alive.
+ *
+ * As an exception, when both contexts still share the same non-empty underlying
+ * map, such as two contexts derived from one parent with {@link add}, the
+ * result shares that map if the combined overlays have at most `maxDepth`
+ * distinct keys. A service in the shared map is then kept alive even if `self`
+ * or `that` replaces it. Contexts stop sharing a map when `maxDepth` is
+ * exceeded or repeated reads flatten either context.
  *
  * **Example** (Merging two contexts)
  *
@@ -1342,33 +1349,75 @@ export const merge: {
 } = dual(2, <Services, R1>(self: Context<Services>, that: Context<R1>): Context<Services | R1> => {
   const impl = self as ContextImpl<Services>
   if (impl.overlay === undefined && impl.base.size === 0) return that as any
+  const other = that as any as ContextImpl<R1>
+  // When `that` is `self`, or was derived from it by adding services, share its
+  // storage. Checked before reading `mapUnsafe`, which can copy `that`. The
+  // context is still new, as `Effect.updateContext` skips restoring the same
+  // reference. Overlays from older copies of Effect can hold replaced services,
+  // so those contexts are copied. Older copies may also not know every
+  // fiber-cached key and leave a stale root on either side, so use a new one.
+  if (impl.base === other.base && !isContext(other.cacheRoot)) {
+    let overlay = other.overlay
+    while (overlay !== undefined && overlay !== impl.overlay) overlay = overlay.parent
+    if (overlay === impl.overlay && other.depth <= impl.maxDepth) {
+      return makeOverlay(undefined, other.base, other.overlay, other.depth, impl.maxDepth)
+    }
+    // Both sides grew separately from the same map, so combine only their
+    // overlays. The code below handles an empty map as cheaply, and can keep the
+    // cache root or return `self`.
+    if (impl.base.size > 0) {
+      const overlays = new Map<string, any>()
+      applyOverlays(overlays, impl.overlay)
+      // `that` has every service in the shared map, so it wins over these
+      overlays.forEach((_, key) => {
+        if (impl.base.has(key)) overlays.delete(key)
+      })
+      applyOverlays(overlays, other.overlay)
+      if (overlays.size <= impl.maxDepth) {
+        overlay = undefined
+        overlays.forEach((value, key) => {
+          overlay = { key, value, parent: overlay }
+        })
+        return makeOverlay(undefined, impl.base, overlay, overlays.size, impl.maxDepth)
+      }
+      const map = new Map(impl.base)
+      overlays.forEach((value, key) => map.set(key, value))
+      return makeFlat(undefined, map, impl.maxDepth)
+    }
+  }
   const right = that.mapUnsafe
   if (right.size === 0) return self as any
   // Older copies of Effect use the context itself as the root, which would
   // retain replaced services.
   let cacheRoot: CacheRoot | undefined = isContext(impl.cacheRoot) ? undefined : impl.cacheRoot
-  right.forEach((_, key) => {
-    if (fiberCachedKeys.has(key)) cacheRoot = undefined
-  })
   if (right.size <= impl.maxDepth) {
-    // Rebuild the overlays rather than share them, so replaced services are
-    // not retained.
-    const entries = new Map<string, any>()
-    applyOverlays(entries, impl.overlay)
-    right.forEach((value, key) => entries.set(key, value))
-    let overlay: Overlay | undefined
-    for (const [key, value] of entries) {
-      // Copy instead when over the limit or replacing a base service.
-      if (entries.size > impl.maxDepth || impl.base.has(key)) {
+    let overlay = impl.overlay
+    let depth = impl.depth
+    for (const [key, value] of right) {
+      if (fiberCachedKeys.has(key)) cacheRoot = undefined
+      if (impl.base.has(key)) {
         overlay = undefined
         break
       }
-      overlay = { key, value, parent: overlay }
+      // Replace overlay nodes so replaced services are not retained.
+      const replaced = replaceOverlay(overlay, key, value)
+      if (replaced) {
+        overlay = replaced
+      } else if (depth < impl.maxDepth) {
+        overlay = { key, value, parent: overlay }
+        depth++
+      } else {
+        overlay = undefined
+        break
+      }
     }
-    if (overlay) return makeOverlay(cacheRoot, impl.base, overlay, entries.size, impl.maxDepth)
+    if (overlay) return makeOverlay(cacheRoot, impl.base, overlay, depth, impl.maxDepth)
   }
   const map = copyMap(impl)
-  right.forEach((value, key) => map.set(key, value))
+  right.forEach((value, key) => {
+    if (fiberCachedKeys.has(key)) cacheRoot = undefined
+    map.set(key, value)
+  })
   return makeFlat(cacheRoot, map, impl.maxDepth)
 })
 
