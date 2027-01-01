@@ -11,7 +11,7 @@ import { entry, inlineLink, meta, prose } from "./section";
 
 export function WorkHistory() {
   return (
-    <Timeline aria-label="Work history">
+    <Timeline aria-label="Employers">
       {employers.map(({ company, href, dateTime, when, story, role }) => (
         <TimelineItem key={company} className={entry}>
           <TimelineTitle

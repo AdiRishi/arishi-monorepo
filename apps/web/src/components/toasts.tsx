@@ -6,7 +6,6 @@ export function Toasts() {
       side="bottom"
       align="center"
       maxVisible={1}
-      data-agent-hidden
       className="fixed inset-auto bottom-0 left-1/2 m-0 mb-6 w-[22rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 overflow-visible border-0 bg-paper/0 p-0"
     >
       {() => (
