@@ -1,0 +1,23 @@
+{
+  "name": "interrupting-commands",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "Concurrent uploads, Command interruption and the DevTools",
+  "scripts": {
+    "dev": "vite",
+    "check-devtools": "node check-devtools.mjs"
+  },
+  "dependencies": {
+    "@effect/platform-node": "workspace:*",
+    "@effect/ui-devtools": "workspace:*",
+    "effect": "workspace:*"
+  },
+  "devDependencies": {
+    "@effect/vitest": "workspace:*",
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "counter",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "A counter with kit Buttons, Head updates, a Story test and the DevTools workbench",
+  "scripts": {
+    "dev": "vite"
+  },
+  "dependencies": {
+    "effect": "workspace:*"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "workspace:*",
+    "@effect/ui-devtools": "workspace:*",
+    "@effect/vitest": "workspace:*",
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

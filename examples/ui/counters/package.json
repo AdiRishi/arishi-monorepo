@@ -1,0 +1,20 @@
+{
+  "name": "counters",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "A keyed list of child Counter components",
+  "scripts": {
+    "dev": "vite"
+  },
+  "dependencies": {
+    "effect": "workspace:*"
+  },
+  "devDependencies": {
+    "@effect/vitest": "workspace:*",
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

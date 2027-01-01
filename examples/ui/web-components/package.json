@@ -1,0 +1,22 @@
+{
+  "name": "web-components",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "Third-party Web Components with Html.customElement",
+  "scripts": {
+    "dev": "vite"
+  },
+  "dependencies": {
+    "@shoelace-style/shoelace": "^2.20.1",
+    "effect": "workspace:*",
+    "vanilla-colorful": "^0.7.2"
+  },
+  "devDependencies": {
+    "@effect/vitest": "workspace:*",
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

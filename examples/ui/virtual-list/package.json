@@ -1,0 +1,17 @@
+{
+  "name": "virtual-list",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "VirtualList and VirtualGrid, one page per feature",
+  "scripts": {
+    "dev": "vite",
+    "check-history": "node check-history.mjs"
+  },
+  "dependencies": {
+    "effect": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "^8.4.0"
+  }
+}
