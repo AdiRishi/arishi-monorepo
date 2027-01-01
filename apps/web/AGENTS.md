@@ -38,7 +38,8 @@ Every interactive component comes from ui-sdk (`@ui-sdk/react`), which ships
 behaviour and ARIA with no styles. Follow the ui-sdk skill: read
 `node_modules/@ui-sdk/react/docs/llms.txt`, then the page for each component
 you use. Style parts with Tailwind through their `data-*` state attributes.
-Links and text stay plain HTML.
+Text and links stay plain HTML, except a link an agent should follow. Render that
+one through `Button`, as `src/features/paper/nav.tsx` does for the section links.
 
 ## Check the interface through the agent bridge
 
@@ -53,8 +54,11 @@ await agent.act({ steps: [{ ref: "Copy email address", action: "press" }] });
 
 Read names and state from the bridge. Take a screenshot for layout and colour.
 
-Section links have no bridge action, since a plain link has none. Reach a
-section through its URL hash, such as `/#work`.
+The section links are buttons to the bridge, so `{ ref: "Work", action: "press" }`
+goes to a section. A plain link isn't listed.
+
+A name must match one component. The bridge matches whole words, so a list called
+"Work history" would stop an agent from pressing "Work".
 
 [Write tests](../../docs/testing.mdx#interface-tests) covers interface tests,
 which drive the page through the same bridge.

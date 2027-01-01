@@ -3,8 +3,12 @@ import { Effect } from "effect"
 import { Router } from "effect/ui"
 import { Story } from "effect/ui/testing"
 import { AppMessage, AppNoDeps } from "./App.ts"
-import { searchSample } from "./domain/Domain.ts"
-import { catalogRange, rangeOfPage, topRange } from "./domain/Listing.ts"
+import { searchSample } from "./domain/domains/Domain.ts"
+import {
+  catalogRange,
+  rangeOfPage,
+  topRange
+} from "./domain/domains/Listing.ts"
 import { AppRoute } from "./routes.ts"
 
 const search = (q?: string) =>
@@ -57,7 +61,7 @@ describe("App", () => {
           .send(AppMessage.PickedSortOrder({ value: "PriceAscending" }))
           .keepPending("ranges")
         assert.isTrue(story.model.catalog)
-        assert.deepStrictEqual(story.queryInfo[1]!.args, [{
+        assert.deepStrictEqual(story.queryInfo[1].args, [{
           label: "effect",
           ...catalogRange
         }])
@@ -68,7 +72,7 @@ describe("App", () => {
     it.effect("adds a domain once and removes it", () =>
       Effect.gen(function*() {
         const story = yield* Story.make(AppNoDeps, { route: search("effect") })
-        const domain = top("effect")[0]!
+        const domain = top("effect")[0]
         assert.strictEqual(domain._tag, "Available")
         if (domain._tag !== "Available") return
         story.keepPending("top")

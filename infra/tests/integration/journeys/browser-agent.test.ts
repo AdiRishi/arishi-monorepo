@@ -22,8 +22,13 @@ test("someone's browser agent reads the home page and copies the email address",
   await expect
     .poll(() => page.evaluate(`callTool("snapshot", {})`))
     .toEqual([
+      expect.objectContaining({ component: "button", label: "About" }),
       expect.objectContaining({ component: "navigation-menu", label: "Sections" }),
-      expect.objectContaining({ component: "timeline", label: "Work history" }),
+      expect.objectContaining({ component: "button", label: "Work" }),
+      expect.objectContaining({ component: "button", label: "Projects" }),
+      expect.objectContaining({ component: "button", label: "Contact" }),
+      expect.objectContaining({ component: "button", label: "P.S." }),
+      expect.objectContaining({ component: "timeline", label: "Employers" }),
       expect.objectContaining({ component: "button", label: "Copy email address" }),
     ]);
   expect(

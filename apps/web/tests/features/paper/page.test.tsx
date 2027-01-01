@@ -42,26 +42,37 @@ it("lets an agent read the page and copy the email address", async () => {
 
   const onPage = agent.snapshot().filter((entry) => !entry.offPage);
   expect(onPage.map((entry) => entry.label)).toEqual([
-    "Sections",
-    "Work history",
-    "Copy email address",
-  ]);
-  expect(onPage[0]?.items?.map((item) => item.label)).toEqual([
     "About",
+    "Sections",
     "Work",
     "Projects",
     "Contact",
     "P.S.",
+    "Employers",
+    "Copy email address",
   ]);
-  expect(onPage[1]?.text).toContain("Freelancer.com");
+  expect(onPage.find((entry) => entry.label === "Employers")?.text).toContain("Freelancer.com");
 
   const result = await agent.act({ steps: [{ ref: "Copy email address", action: "press" }] });
 
   expect(result.error).toBeUndefined();
+  expect(result.appeared.map((entry) => entry.label)).toEqual(["Email address copied"]);
   expect(clipboard.text).toBe("adishwar.rishi@gmail.com");
   await expect
     .element(page.getByRole("region", { name: "Notifications" }))
     .toHaveTextContent("Email address copiedadishwar.rishi@gmail.com");
+});
+
+it("takes an agent to the section it names", async () => {
+  const nav = await renderTallPage();
+
+  const result = await agent.act({ steps: [{ ref: "Work", action: "press" }] });
+
+  expect(result.error).toBeUndefined();
+  expect(location.hash).toBe("#work");
+  await expect
+    .element(nav.getByRole("link", { name: "Work" }))
+    .toHaveAttribute("aria-current", "page");
 });
 
 it("tells the reader where to write when the browser refuses the clipboard", async () => {
@@ -81,7 +92,7 @@ it("names each employer and describes it by its dates and story", async () => {
   await renderPage();
 
   const employer = page
-    .getByRole("list", { name: "Work history" })
+    .getByRole("list", { name: "Employers" })
     .getByRole("listitem", { name: "Airwallex" });
 
   await expect.element(employer).toHaveAccessibleDescription(/^2024 to now I work on Yield,/u);

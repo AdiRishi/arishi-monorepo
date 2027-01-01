@@ -5,7 +5,7 @@ sidebar:
   label: Interface
 ---
 
-The web app builds every interactive component from [ui-sdk](https://ui-sdk.dev). Its React components bring keyboard handling, focus, ARIA and server rendering, and no styles. The app styles them with Tailwind through their `data-*` state attributes. Links and text stay plain HTML.
+The web app builds every interactive component from [ui-sdk](https://ui-sdk.dev). Its React components bring keyboard handling, focus, ARIA and server rendering, and no styles. The app styles them with Tailwind through their `data-*` state attributes. Text and links stay plain HTML, except the section links, which render through `Button` so an agent can follow them.
 
 ui-sdk also ships an **agent bridge**: `createAgent()` lists the page's components by accessible name, with their state and actions (`snapshot`), and runs those actions through each component's API (`act`). The app uses the bridge in three places:
 

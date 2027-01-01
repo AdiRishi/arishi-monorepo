@@ -1,3 +1,4 @@
+import { Button } from "@ui-sdk/react/button";
 import {
   NavigationMenu,
   NavigationMenuItem,
@@ -84,7 +85,7 @@ export function SectionNav() {
         {Object.entries(sections).map(([id, { name }]) => (
           <NavigationMenuItem key={id}>
             <NavigationMenuLink
-              href={`#${id}`}
+              render={<Button render={<a href={`#${id}`}>{name}</a>} />}
               current={current === id}
               onClick={(event) => {
                 // Repeating a link to the current fragment doesn't fire hashchange.
@@ -98,9 +99,7 @@ export function SectionNav() {
                   followFragment.current?.();
               }}
               className="relative block px-1 py-2.5 text-mute transition-colors duration-250 after:absolute after:inset-x-1 after:bottom-1.5 after:h-px after:origin-left after:scale-x-0 after:bg-accent after:transition-transform after:duration-300 hover:text-ink hover:after:scale-x-100 data-current:text-ink data-current:after:scale-x-100"
-            >
-              {name}
-            </NavigationMenuLink>
+            />
           </NavigationMenuItem>
         ))}
       </NavigationMenuList>
